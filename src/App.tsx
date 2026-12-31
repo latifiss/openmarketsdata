@@ -123,7 +123,12 @@ function BrandHeader({ back }: { back?: boolean }) {
   return (
     <header className="brand-header">
       {back && (
-        <button className="back-button" type="button" onClick={() => navigate('/')} aria-label="Back">
+        <button
+          className="back-button"
+          type="button"
+          onClick={() => window.history.length > 1 ? window.history.back() : navigate('/')}
+          aria-label="Back"
+        >
           ‹
         </button>
       )}
