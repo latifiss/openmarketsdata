@@ -343,6 +343,9 @@ function forexFlag(code?: string) {
     CNY: 'China',
     JPY: 'Japan',
     GHS: 'Ghana',
+    CHF: 'Switzerland',
+    NZD: 'New Zealand',
+    XAF: 'IvoryCoast',
   }
   const country = map[(code || '').toUpperCase()]
   return country ? `/assets/flags/Name=${country}.svg` : '/assets/forex/world.svg'
@@ -409,7 +412,11 @@ function ForexListPage({ itemSlug }: { itemSlug: string }) {
           const interbank = itemSlug === 'bog-interbank-rates'
           const pairCode = interbank ? record.code : record.code
           const pairName = interbank ? record.name || record.bankName : record.name
-          const flagCode = interbank ? record.to_code || record.from_code : record.to_code || record.from_code
+          const flagCode = interbank
+            ? record.to_code || record.from_code
+            : itemSlug === 'ghana-cedi-pairs'
+              ? 'GHS'
+              : record.from_code
           const description = interbank
             ? `Buying ${record.buying_price ?? '—'} · Selling ${record.selling_price ?? '—'} · Midrate ${record.midrate_price ?? '—'}`
             : `Latest ${record.currentPrice ?? '—'} · ${record.percentage_change ?? 0}%`
