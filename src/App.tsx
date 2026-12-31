@@ -202,6 +202,8 @@ function CategoryPage({ slug }: { slug: string }) {
                     ? '/list/commodities'
                     : slug === 'events'
                       ? '/list/events'
+                      : slug === 'stocks'
+                        ? `/stocks/country/${item.slug}`
                       : `/contribute/${slug}/${item.slug}`
             )}
           >
@@ -2221,6 +2223,442 @@ function BondForm({ term = '', code }: { term?: string; code?: string }) {
   )
 }
 
+type StockRecord = Record<string, unknown> & {
+  company_id?: string
+  about?: Record<string, unknown>
+  _id?: string
+}
+
+const stockCountries: Record<string, { title: string; code: string }> = {
+  'ghana-stocks': { title: 'Ghana Stocks', code: 'GH' },
+  'nigerian-stocks': { title: 'Nigerian Stocks', code: 'NG' },
+  'south-african-stocks': { title: 'South African Stocks', code: 'ZA' },
+  'kenyan-stocks': { title: 'Kenyan Stocks', code: 'KE' },
+  'world-stocks': { title: 'World Stocks', code: 'US' },
+}
+
+function StockCountryList({ countrySlug }: { countrySlug: string }) {
+  const country = stockCountries[countrySlug] || { title: 'Stocks', code: 'GH' }
+  const [records, setRecords] = useState<StockRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      try {
+        const response = await fetch(`${baseUrl}/equities/country/${encodeURIComponent(country.code)}`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        const data = Array.isArray(result?.data) ? result.data : []
+        if (active) setRecords(data)
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load stocks.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [country.code])
+
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <div className="list-toolbar">
+        <button className="settings-button list-settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+        <button className="primary-button create-event-button" type="button" onClick={() => navigate(`/stocks/create/${countrySlug}`)}>Create stock</button>
+      </div>
+      <h1 className="page-title category-title">{country.title}</h1>
+      <div className="category-grid">
+        {loading && <p className="market-status">Loading stocks…</p>}
+        {!loading && error && <p className="market-status market-status--error">{error}</p>}
+        {!loading && !error && records.length === 0 && <p className="market-status">No stocks found.</p>}
+        {records.map((stock) => {
+          const about = typeof stock.about === 'object' && stock.about ? stock.about : {}
+          const companyId = String(stock.company_id || about.unique_symbol || about.ticker_symbol || stock._id || '')
+          const ticker = String(about.ticker_symbol || '')
+          const name = String(about.company_name || ticker || 'Stock')
+          return (
+            <button
+              className="category-card market-card"
+              type="button"
+              key={companyId}
+              onClick={() => navigate(`/stocks/company/${encodeURIComponent(companyId)}/${countrySlug}`)}
+            >
+              <span className="card-copy">
+                <strong>{name}</strong>
+                <span>{ticker} · {String(about.industry || 'Listed company')}</span>
+                <small>{String(about.exchange_symbol || 'Exchange')}</small>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <SiteFooter />
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
+function StockCreateForm({ countrySlug }: { countrySlug: string }) {
+  const country = stockCountries[countrySlug] || { title: 'Stocks', code: 'GH' }
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  async function submit(eventForm: FormEvent<HTMLFormElement>) {
+    eventForm.preventDefault()
+    setStatus(null)
+    const { baseUrl, credential, headers } = getApiConfig()
+    if (!credential) {
+      setSettingsOpen(true)
+      return
+    }
+    const formData = Object.fromEntries(new FormData(eventForm.currentTarget).entries())
+    const ticker = String(formData.ticker_symbol).trim().toUpperCase()
+    const companyId = String(formData.company_id).trim() || ticker.toLowerCase()
+    const payload = {
+      company_id: companyId,
+      about: {
+        company_name: String(formData.company_name),
+        slug: String(formData.slug || companyId),
+        year_founded: String(formData.year_founded),
+        industry: String(formData.industry),
+        isin_symbol: String(formData.isin_symbol || '') || undefined,
+        website: String(formData.website || '') || undefined,
+        headquaters: String(formData.headquaters),
+        exchange_symbol: String(formData.exchange_symbol),
+        ticker_symbol: ticker,
+        unique_symbol: String(formData.unique_symbol || ticker),
+        company_description: String(formData.company_description),
+        number_of_employees: String(formData.number_of_employees || '') || undefined,
+        country: String(formData.country),
+        country_code: String(formData.country_code).toUpperCase(),
+        currency: String(formData.currency).toUpperCase(),
+        chief_executive_officer: String(formData.chief_executive_officer || '') || undefined,
+      },
+      shares: {
+        exchange_listed_name: String(formData.exchange_listed_name || '') || undefined,
+        exchange_code: String(formData.exchange_code || '') || undefined,
+        exchange_slug: String(formData.exchange_slug || '') || undefined,
+        date_listed: String(formData.date_listed || '') || undefined,
+        authorized_shares: String(formData.authorized_shares || '') || undefined,
+        issued_shares: String(formData.issued_shares || '') || undefined,
+      },
+    }
+    try {
+      const response = await fetch(`${baseUrl}/equities/profiles`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+      setStatus({ type: 'success', text: `${ticker} stock created successfully.` })
+    } catch (submitError) {
+      setStatus({ type: 'error', text: submitError instanceof Error ? submitError.message : 'Unable to create stock.' })
+    }
+  }
+
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+      <h1 className="page-title form-title">Create {country.title}</h1>
+      <form className="admin-form" onSubmit={submit}>
+        <section className="form-section">
+          <h2>Basic information</h2>
+          <div className="section-fields">
+            <Field label="Company ID" name="company_id" required placeholder="e.g. mtngh" />
+            <Field label="Company name" name="company_name" required placeholder="MTN Ghana" />
+            <Field label="Ticker symbol" name="ticker_symbol" required placeholder="MTNGH" />
+            <Field label="Unique symbol" name="unique_symbol" placeholder="MTN:GSE" />
+            <Field label="Slug" name="slug" placeholder="mtn-ghana" />
+            <Field label="Industry" name="industry" required placeholder="Telecommunications" />
+            <Field label="Country" name="country" required defaultValue={country.title.replace(' Stocks', '')} />
+            <Field label="Country code" name="country_code" required defaultValue={country.code} />
+            <Field label="Currency" name="currency" required defaultValue={country.code === 'GH' ? 'GHS' : country.code === 'NG' ? 'NGN' : country.code === 'ZA' ? 'ZAR' : country.code === 'KE' ? 'KES' : 'USD'} />
+            <Field label="Exchange symbol" name="exchange_symbol" required defaultValue={country.code === 'GH' ? 'GSE' : country.code === 'NG' ? 'NGX' : country.code === 'ZA' ? 'JSE' : country.code === 'KE' ? 'NSE' : 'NYSE'} />
+            <Field label="Headquarters" name="headquaters" required placeholder="Accra" />
+            <Field label="Year founded" name="year_founded" placeholder="1996" />
+            <Field label="Website" name="website" type="url" placeholder="https://example.com" />
+            <Field label="CEO" name="chief_executive_officer" />
+            <Field label="ISIN" name="isin_symbol" />
+            <Field label="Employees" name="number_of_employees" />
+          </div>
+        </section>
+        <section className="form-section form-section--wide">
+          <h2>Description</h2>
+          <textarea name="company_description" required placeholder="Describe the company." />
+        </section>
+        {status && <div className={`form-status form-status--${status.type}`} role="alert">{status.text}</div>}
+        <div className="form-actions">
+          <button className="secondary-button" type="button" onClick={() => navigate(`/stocks/country/${countrySlug}`)}>Cancel</button>
+          <button className="primary-button" type="submit">Create stock</button>
+        </div>
+      </form>
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
+function StockWorkspace({ companyId, countrySlug }: { companyId: string; countrySlug: string }) {
+  const sections = [
+    { slug: 'basic-information', title: 'Basic Information' },
+    { slug: 'statistics', title: 'Statistics' },
+    { slug: 'dividends', title: 'Dividends' },
+    { slug: 'earnings', title: 'Earnings' },
+    { slug: 'financial', title: 'Financial Statements' },
+    { slug: 'holders', title: 'Holders' },
+    { slug: 'price-history', title: 'Price History' },
+  ]
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <h1 className="page-title category-title">{companyId.toUpperCase()}</h1>
+      <div className="category-grid">
+        {sections.map((section) => (
+          <button
+            className="category-card"
+            type="button"
+            key={section.slug}
+            onClick={() => navigate(`/stocks/company/${encodeURIComponent(companyId)}/${countrySlug}/${section.slug}`)}
+          >
+            <span className="card-copy">
+              <strong>{section.title}</strong>
+              <span>Edit the {section.title.toLowerCase()} section for this stock.</span>
+              <small>Update section</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      <SiteFooter />
+    </main>
+  )
+}
+
+function StockSectionForm({ companyId, countrySlug, section }: { companyId: string; countrySlug: string; section: string }) {
+  const [record, setRecord] = useState<Record<string, unknown> | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      const endpointBySection: Record<string, string> = {
+        'basic-information': 'profile',
+        statistics: 'statistics',
+        dividends: 'dividends',
+        earnings: 'earnings',
+        financial: 'financials',
+        holders: 'holders',
+        'price-history': 'prices/history',
+      }
+      try {
+        const response = await fetch(`${baseUrl}/equities/companies/${encodeURIComponent(companyId)}/${endpointBySection[section]}`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        if (active) setRecord(result?.data || result)
+      } catch (loadError) {
+        if (active) setStatus({ type: 'error', text: loadError instanceof Error ? loadError.message : 'Unable to load section.' })
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [companyId, section])
+
+  async function submit(eventForm: FormEvent<HTMLFormElement>) {
+    eventForm.preventDefault()
+    setStatus(null)
+    const { baseUrl, credential, headers } = getApiConfig()
+    if (!credential) {
+      setSettingsOpen(true)
+      return
+    }
+    const formData = Object.fromEntries(new FormData(eventForm.currentTarget).entries())
+    const payload: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(formData)) {
+      if (value === '') continue
+      payload[key] = ['number', 'ratio', 'price', 'change', 'yield', 'dividend', 'eps', 'volume', 'income', 'assets', 'margin', 'shares', 'outstanding', 'market', 'rate'].some((token) => key.toLowerCase().includes(token))
+        ? Number(value)
+        : String(value)
+    }
+
+    const endpointBySection: Record<string, string> = {
+      'basic-information': 'profile',
+      statistics: 'statistics',
+      dividends: 'dividends',
+      earnings: 'earnings',
+      financial: 'financials',
+      holders: 'holders',
+      'price-history': 'prices/history',
+    }
+    try {
+      let body: Record<string, unknown>
+      let method = record ? 'PUT' : 'POST'
+      let endpoint = `/equities/companies/${encodeURIComponent(companyId)}/${endpointBySection[section]}`
+      if (section === 'basic-information') {
+        body = { company_id: companyId, about: payload }
+      } else if (section === 'statistics') {
+        body = { company_id: companyId, key_statistics: payload }
+      } else if (section === 'dividends') {
+        body = { company_id: companyId, summary: { annual_dividend: payload.annual_dividend, average_yield_5yr: payload.average_yield_5yr, dividend_frequency: payload.dividend_frequency }, events: { dividend_growth: payload.dividend_growth } }
+      } else if (section === 'earnings') {
+        body = { company_id: companyId, events: payload }
+      } else if (section === 'financial') {
+        body = { company_id: companyId, financial_summary: payload }
+      } else if (section === 'holders') {
+        body = { company_id: companyId, ownership_summary: payload }
+      } else {
+        endpoint = `/equities/companies/${encodeURIComponent(companyId)}/prices/history/entries`
+        method = 'POST'
+        body = { date: payload.date ? new Date(String(payload.date)).toISOString() : new Date().toISOString(), price: String(payload.price) }
+      }
+      const response = await fetch(`${baseUrl}${endpoint}`, {
+        method,
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+      setStatus({ type: 'success', text: 'Stock section updated successfully.' })
+    } catch (submitError) {
+      setStatus({ type: 'error', text: submitError instanceof Error ? submitError.message : 'Unable to update section.' })
+    }
+  }
+
+  const title = section === 'basic-information'
+    ? 'Basic Information'
+    : section.charAt(0).toUpperCase() + section.slice(1).replace('-', ' ')
+
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+      <h1 className="page-title form-title">{title}</h1>
+      {loading ? <p className="market-status">Loading section…</p> : (
+        <form className="admin-form" onSubmit={submit}>
+          {section === 'basic-information' && (
+            <>
+              <section className="form-section">
+                <h2>Company profile</h2>
+                <div className="section-fields">
+                  <Field label="Company name" name="company_name" required defaultValue={recordValue(record?.about as Record<string, unknown> || {}, 'company_name')} />
+                  <Field label="Ticker symbol" name="ticker_symbol" required defaultValue={recordValue(record?.about as Record<string, unknown> || {}, 'ticker_symbol')} />
+                  <Field label="Industry" name="industry" required defaultValue={recordValue(record?.about as Record<string, unknown> || {}, 'industry')} />
+                  <Field label="Exchange" name="exchange_symbol" required defaultValue={recordValue(record?.about as Record<string, unknown> || {}, 'exchange_symbol')} />
+                  <Field label="Headquarters" name="headquaters" required defaultValue={recordValue(record?.about as Record<string, unknown> || {}, 'headquaters')} />
+                  <Field label="Country" name="country" required defaultValue={recordValue(record?.about as Record<string, unknown> || {}, 'country')} />
+                  <Field label="Country code" name="country_code" defaultValue={recordValue(record?.about as Record<string, unknown> || {}, 'country_code')} />
+                  <Field label="Currency" name="currency" required defaultValue={recordValue(record?.about as Record<string, unknown> || {}, 'currency')} />
+                  <Field label="Website" name="website" type="url" defaultValue={recordValue(record?.about as Record<string, unknown> || {}, 'website')} />
+                  <Field label="CEO" name="chief_executive_officer" defaultValue={recordValue(record?.about as Record<string, unknown> || {}, 'chief_executive_officer')} />
+                </div>
+              </section>
+            </>
+          )}
+          {section === 'statistics' && (
+            <section className="form-section">
+              <h2>Key statistics</h2>
+              <div className="section-fields">
+                <Field label="Current price" name="current_price" defaultValue={recordValue(record?.key_statistics as Record<string, unknown> || {}, 'current_price')} />
+                <Field label="Market capitalization" name="market_capitalization" defaultValue={recordValue(record?.key_statistics as Record<string, unknown> || {}, 'market_capitalization')} />
+                <Field label="Price earning ratio" name="price_earning_ratio" type="number" defaultValue={recordValue(record?.key_statistics as Record<string, unknown> || {}, 'price_earning_ratio')} />
+                <Field label="Volume" name="volume" type="number" defaultValue={recordValue(record?.key_statistics as Record<string, unknown> || {}, 'volume')} />
+                <Field label="Dividend yield" name="dividend_yield" type="number" defaultValue={recordValue(record?.key_statistics as Record<string, unknown> || {}, 'dividend_yield')} />
+                <Field label="Dividend per share" name="dividend_per_share" type="number" defaultValue={recordValue(record?.key_statistics as Record<string, unknown> || {}, 'dividend_per_share')} />
+                <Field label="Earnings per share" name="earnings_per_share" type="number" defaultValue={recordValue(record?.key_statistics as Record<string, unknown> || {}, 'earnings_per_share')} />
+                <Field label="Shares outstanding" name="shares_outstanding" defaultValue={recordValue(record?.key_statistics as Record<string, unknown> || {}, 'shares_outstanding')} />
+                <Field label="Currency" name="currency" required defaultValue={recordValue(record?.key_statistics as Record<string, unknown> || {}, 'currency')} />
+                <label className="form-field"><span>Status</span><select name="status" defaultValue={String(recordValue(record?.key_statistics as Record<string, unknown> || {}, 'status') || 'open')}><option value="open">Open</option><option value="closed">Closed</option><option value="suspended">Suspended</option></select></label>
+              </div>
+            </section>
+          )}
+          {section === 'dividends' && (
+            <section className="form-section">
+              <h2>Dividend summary</h2>
+              <div className="section-fields">
+                <Field label="Annual dividend" name="annual_dividend" type="number" defaultValue={recordValue(record?.summary as Record<string, unknown> || {}, 'annual_dividend')} />
+                <Field label="Average 5-year yield" name="average_yield_5yr" type="number" defaultValue={recordValue(record?.summary as Record<string, unknown> || {}, 'average_yield_5yr')} />
+                <Field label="Dividend growth" name="dividend_growth" defaultValue={recordValue(record?.events as Record<string, unknown> || {}, 'dividend_growth')} />
+                <label className="form-field"><span>Dividend frequency</span><select name="dividend_frequency" defaultValue={String(recordValue(record?.summary as Record<string, unknown> || {}, 'dividend_frequency') || 'none')}><option value="quarterly">Quarterly</option><option value="semi-annual">Semi-annual</option><option value="annual">Annual</option><option value="monthly">Monthly</option><option value="irregular">Irregular</option><option value="none">None</option></select></label>
+              </div>
+            </section>
+          )}
+          {section === 'earnings' && (
+            <section className="form-section">
+              <h2>Next earnings</h2>
+              <div className="section-fields">
+                <Field label="Next earnings date" name="next_earnings_date" type="datetime-local" defaultValue={datetimeLocalValue(String(recordValue(record?.events as Record<string, unknown> || {}, 'next_earnings_date') || '') || undefined)} />
+                <Field label="Estimated EPS" name="next_earnings_estimated_eps" type="number" defaultValue={recordValue(record?.events as Record<string, unknown> || {}, 'next_earnings_estimated_eps')} />
+                <Field label="Estimated revenue" name="next_earnings_estimated_revenue" type="number" defaultValue={recordValue(record?.events as Record<string, unknown> || {}, 'next_earnings_estimated_revenue')} />
+              </div>
+            </section>
+          )}
+          {section === 'financial' && (
+            <section className="form-section">
+              <h2>Financial summary</h2>
+              <div className="section-fields">
+                <Field label="Latest revenue" name="latest_revenue" type="number" defaultValue={recordValue(record?.financial_summary as Record<string, unknown> || {}, 'latest_revenue')} />
+                <Field label="Latest net income" name="latest_net_income" type="number" defaultValue={recordValue(record?.financial_summary as Record<string, unknown> || {}, 'latest_net_income')} />
+                <Field label="Total assets" name="total_assets" type="number" defaultValue={recordValue(record?.financial_summary as Record<string, unknown> || {}, 'total_assets')} />
+                <Field label="Total debt" name="total_debt" type="number" defaultValue={recordValue(record?.financial_summary as Record<string, unknown> || {}, 'total_debt')} />
+                <Field label="Profit margin" name="profit_margin" type="number" defaultValue={recordValue(record?.financial_summary as Record<string, unknown> || {}, 'profit_margin')} />
+                <Field label="ROE" name="roe" type="number" defaultValue={recordValue(record?.financial_summary as Record<string, unknown> || {}, 'roe')} />
+                <Field label="ROA" name="roa" type="number" defaultValue={recordValue(record?.financial_summary as Record<string, unknown> || {}, 'roa')} />
+              </div>
+            </section>
+          )}
+          {section === 'holders' && (
+            <section className="form-section">
+              <h2>Ownership summary</h2>
+              <div className="section-fields">
+                <Field label="Percent institutions" name="percent_institutions" type="number" defaultValue={recordValue(record?.ownership_summary as Record<string, unknown> || {}, 'percent_institutions')} />
+                <Field label="Percent insiders" name="percent_insiders" type="number" defaultValue={recordValue(record?.ownership_summary as Record<string, unknown> || {}, 'percent_insiders')} />
+                <Field label="Percent public" name="percent_public" type="number" defaultValue={recordValue(record?.ownership_summary as Record<string, unknown> || {}, 'percent_public')} />
+                <Field label="Shares float" name="shares_float" type="number" defaultValue={recordValue(record?.ownership_summary as Record<string, unknown> || {}, 'shares_float')} />
+                <Field label="Shares outstanding" name="shares_outstanding" type="number" defaultValue={recordValue(record?.ownership_summary as Record<string, unknown> || {}, 'shares_outstanding')} />
+                <Field label="Number of institutions" name="number_of_institutions" type="number" defaultValue={recordValue(record?.ownership_summary as Record<string, unknown> || {}, 'number_of_institutions')} />
+              </div>
+            </section>
+          )}
+          {section === 'price-history' && (
+            <section className="form-section">
+              <h2>Latest price entry</h2>
+              <div className="section-fields">
+                <Field label="Price" name="price" type="number" required />
+                <Field label="Entry date" name="date" type="datetime-local" />
+              </div>
+            </section>
+          )}
+          {status && <div className={`form-status form-status--${status.type}`} role="alert">{status.text}</div>}
+          <div className="form-actions">
+            <button className="secondary-button" type="button" onClick={() => navigate(`/stocks/company/${encodeURIComponent(companyId)}/${countrySlug}`)}>Cancel</button>
+            <button className="primary-button" type="submit">Update {title}</button>
+          </div>
+        </form>
+      )}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
 function ContributeForm({ categorySlug, itemSlug }: { categorySlug: string; itemSlug: string }) {
   const category = categories.find((item) => item.slug === categorySlug)
   const item = categoryItems[categorySlug]?.find((entry) => entry.slug === itemSlug)
@@ -2371,6 +2809,29 @@ export default function App() {
     return <EventsRouteRedirect destination="/bonds/terms" />
   }
   if (parts[0] === 'category' && parts[1]) return <CategoryPage slug={parts[1]} />
+  if (parts[0] === 'stocks' && parts[1] === 'country' && parts[2]) {
+    return <StockCountryList countrySlug={parts[2]} />
+  }
+  if (parts[0] === 'stocks' && parts[1] === 'create' && parts[2]) {
+    return <StockCreateForm countrySlug={parts[2]} />
+  }
+  if (parts[0] === 'stocks' && parts[1] === 'company' && parts[2] && parts[3] && parts[4]) {
+    return (
+      <StockSectionForm
+        companyId={decodeURIComponent(parts[2])}
+        countrySlug={parts[3]}
+        section={parts[4]}
+      />
+    )
+  }
+  if (parts[0] === 'stocks' && parts[1] === 'company' && parts[2] && parts[3]) {
+    return (
+      <StockWorkspace
+        companyId={decodeURIComponent(parts[2])}
+        countrySlug={parts[3]}
+      />
+    )
+  }
   if (parts[0] === 'list' && parts[1] === 'forex' && parts[2]) {
     return <ForexListPage itemSlug={parts[2]} />
   }
