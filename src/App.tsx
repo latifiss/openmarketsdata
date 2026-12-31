@@ -65,8 +65,7 @@ const categoryItems: Record<string, SubCategory[]> = {
     { slug: 'digital-assets', title: 'Digital Assets', description: 'Manage digital asset tokens, blockchain networks, circulating supply metrics, and exchange mappings.', icon: '/assets/home/crypto.svg' },
   ],
   commodities: [
-    { slug: 'agriculture', title: 'Agriculture & Cash Crops', description: 'Manage cocoa farm-gate producer prices, supply chain margins, port arrivals, and commodity exchange receipts.', icon: '/assets/home/futures.svg' },
-    { slug: 'metals', title: 'Minerals & Precious Metals', description: 'Tracks official gold pricing, ore mining allocations, assay purity schedules, and industrial export valuations.', icon: '/assets/home/futures.svg' },
+    { slug: 'commodities', title: 'Commodities', description: 'Manage commodity prices, units, categories, and market observations.', icon: '/assets/home/futures.svg' },
   ],
   local: [
     { slug: 'ghana-local-data', title: 'Ghana Local Data', description: 'Publish Ghana-focused economic observations across sectors, institutions, regions, and observatories.', icon: '/assets/forex/ghana.svg' },
@@ -174,7 +173,9 @@ function CategoryPage({ slug }: { slug: string }) {
                 ? `/list/forex/${item.slug}`
                 : slug === 'crypto'
                   ? '/list/crypto'
-                  : `/contribute/${slug}/${item.slug}`
+                  : slug === 'commodities'
+                    ? '/list/commodities'
+                    : `/contribute/${slug}/${item.slug}`
             )}
           >
             <span className="card-copy">
@@ -691,6 +692,148 @@ function CryptoUpdateForm({ symbol }: { symbol: string }) {
   )
 }
 
+type CommodityRecord = {
+  code: string
+  name: string
+  unit: string
+  category: string
+  price?: number
+}
+
+const commodityFiles = [
+  'bitumen', 'brent', 'butter', 'coal', 'cobalt', 'cocoa', 'coffee', 'copper',
+  'corn', 'cotton', 'crude-oil', 'ethanol', 'gasoline', 'gold', 'heating-oil',
+  'index', 'iron-ore-cny', 'iron-ore', 'lead', 'lithium', 'magnesium', 'manganese',
+  'natural-gas', 'nickel', 'palm-oil', 'platinum', 'rice', 'rubber',
+  'scrap-aluminium', 'silver', 'soda-ash', 'soybeans', 'steel', 'sugar', 'sulfur',
+  'sunflower-oil', 'tin', 'uranium', 'urea', 'wheat', 'zinc',
+] as const
+
+const commodityNames: Record<string, string> = {
+  'crude-oil': 'Crude Oil',
+  'heating-oil': 'Heating Oil',
+  'iron-ore-cny': 'Iron Ore CNY',
+  'iron-ore': 'Iron Ore',
+  'natural-gas': 'Natural Gas',
+  'palm-oil': 'Palm Oil',
+  'scrap-aluminium': 'Scrap Aluminium',
+  'soda-ash': 'Soda Ash',
+  'sunflower-oil': 'Sunflower Oil',
+}
+
+const commodityRecords: CommodityRecord[] = commodityFiles.map((code) => ({
+  code,
+  name: commodityNames[code] || code.charAt(0).toUpperCase() + code.slice(1).replace(/-/g, ' '),
+  unit: 'USD',
+  category: 'commodity',
+}))
+
+function CommodityListPage() {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+      <h1 className="page-title category-title">Contribute to Commodities</h1>
+      <div className="category-grid">
+        {commodityRecords.map((commodity) => (
+          <button
+            className="category-card"
+            type="button"
+            key={commodity.code}
+            onClick={() => navigate(`/update/commodity/${encodeURIComponent(commodity.code)}`)}
+          >
+            <span className="card-copy">
+              <strong>{commodity.name}</strong>
+              <span>Update {commodity.name} price and commodity details.</span>
+              <small>Last Edited: 28th July</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      <SiteFooter />
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
+function CommodityUpdateForm({ code }: { code: string }) {
+  const commodity = commodityRecords.find((item) => item.code === code) || commodityRecords[0]
+  const [record, setRecord] = useState<CommodityRecord>(commodity)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  useEffect(() => {
+    setRecord(commodity)
+  }, [commodity])
+
+  async function update(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setStatus(null)
+    const { baseUrl, credential, headers } = getApiConfig()
+    if (!credential) {
+      setSettingsOpen(true)
+      return
+    }
+
+    const formData = Object.fromEntries(new FormData(event.currentTarget).entries())
+    const payload: Record<string, string | number> = {
+      code: String(formData.code),
+      name: String(formData.name),
+      unit: String(formData.unit),
+      category: String(formData.category).toLowerCase(),
+      price: Number(formData.price),
+    }
+
+    try {
+      const response = await fetch(`${baseUrl}/commodities/${encodeURIComponent(commodity.code)}`, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.message || `Update failed (${response.status})`)
+      setStatus({ type: 'success', text: `${commodity.name} updated successfully.` })
+    } catch (updateError) {
+      setStatus({ type: 'error', text: updateError instanceof Error ? updateError.message : 'Unable to update commodity data.' })
+    }
+  }
+
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+      <h1 className="page-title form-title">{commodity.name}</h1>
+      <form className="admin-form" onSubmit={update}>
+        <section className="form-section">
+          <h2>Details</h2>
+          <div className="section-fields">
+            <Field label="Commodity code" name="code" required defaultValue={record.code} />
+            <Field label="Name" name="name" required defaultValue={record.name} />
+            <Field label="Unit" name="unit" required defaultValue={record.unit} />
+            <Field label="Category" name="category" required defaultValue={record.category} />
+          </div>
+        </section>
+
+        <section className="form-section">
+          <h2>Market data</h2>
+          <div className="section-fields">
+            <Field label="Price" name="price" type="number" required defaultValue={record.price} />
+          </div>
+        </section>
+
+        {status && <div className={`form-status form-status--${status.type}`} role="alert">{status.text}</div>}
+        <div className="form-actions">
+          <button className="secondary-button" type="button" onClick={() => navigate('/list/commodities')}>Cancel</button>
+          <button className="primary-button" type="submit">Update {commodity.name}</button>
+        </div>
+      </form>
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
 function ContributeForm({ categorySlug, itemSlug }: { categorySlug: string; itemSlug: string }) {
   const category = categories.find((item) => item.slug === categorySlug)
   const item = categoryItems[categorySlug]?.find((entry) => entry.slug === itemSlug)
@@ -836,6 +979,12 @@ export default function App() {
   }
   if (parts[0] === 'update' && parts[1] === 'crypto' && parts[2]) {
     return <CryptoUpdateForm symbol={decodeURIComponent(parts[2])} />
+  }
+  if (parts[0] === 'list' && parts[1] === 'commodities') {
+    return <CommodityListPage />
+  }
+  if (parts[0] === 'update' && parts[1] === 'commodity' && parts[2]) {
+    return <CommodityUpdateForm code={decodeURIComponent(parts[2])} />
   }
   if (parts[0] === 'contribute' && parts[1] && parts[2]) {
     return <ContributeForm categorySlug={parts[1]} itemSlug={parts[2]} />
