@@ -57,9 +57,7 @@ const categoryItems: Record<string, SubCategory[]> = {
     { slug: 'ports-trade-payments', title: 'Ports, Trade & Payments', description: 'Monitors maritime port efficiency, container dwell times, customs import/export trade flows, and mobile money transaction volumes.', icon: '/assets/home/economy.svg' },
   ],
   events: [
-    { slug: 'macroeconomic-releases', title: 'Macroeconomic Data Releases', description: 'Tracks scheduled statistical reports and economic health indicators published by national statistical agencies and ministries.', icon: '/assets/home/events.svg' },
-    { slug: 'monetary-policy', title: 'Monetary Policy & Central Banks', description: 'Covers interest rate decisions, committee meetings, official communications, and liquidity operations.', icon: '/assets/home/events.svg' },
-    { slug: 'corporate-equity-events', title: 'Corporate & Equity Events', description: 'Covers company-specific financial disclosures, shareholding changes, capital raises, dividends, and restructuring events.', icon: '/assets/home/events.svg' },
+    { slug: 'events-calendar', title: 'Events Calendar', description: 'Schedule and manage market, economic, earnings, dividend, IPO, and treasury events.', icon: '/assets/home/events.svg' },
   ],
   crypto: [
     { slug: 'digital-assets', title: 'Digital Assets', description: 'Manage digital asset tokens, blockchain networks, circulating supply metrics, and exchange mappings.', icon: '/assets/home/crypto.svg' },
