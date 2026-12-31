@@ -52,9 +52,7 @@ const categoryItems: Record<string, SubCategory[]> = {
     { slug: 'bog-interbank-rates', title: 'BoG Interbank Rates', description: 'Input and maintain official daily buying, selling, and mid-rates published by the Bank of Ghana.', icon: '/assets/forex/bog.svg' },
   ],
   economic: [
-    { slug: 'macroeconomic-inflation', title: 'Macroeconomic & Inflation', description: 'Captures national GDP growth, sectoral output shares, headline and real Consumer Price Index figures.', icon: '/assets/home/economy.svg' },
-    { slug: 'monetary-fiscal-external', title: 'Monetary, Fiscal & External', description: 'Tracks central bank monetary policy rates, money supply aggregates, banking sector stability ratios, and public debt flows.', icon: '/assets/home/economy.svg' },
-    { slug: 'ports-trade-payments', title: 'Ports, Trade & Payments', description: 'Monitors maritime port efficiency, container dwell times, customs import/export trade flows, and mobile money transaction volumes.', icon: '/assets/home/economy.svg' },
+    { slug: 'economic-data', title: 'Economic Indicators', description: 'Manage GDP, inflation, interest rates, debt, trade, revenue, spending, and fiscal indicators.', icon: '/assets/home/economy.svg' },
   ],
   events: [
     { slug: 'events-calendar', title: 'Events Calendar', description: 'Schedule and manage market, economic, earnings, dividend, IPO, and treasury events.', icon: '/assets/home/events.svg' },
@@ -66,7 +64,7 @@ const categoryItems: Record<string, SubCategory[]> = {
     { slug: 'commodities', title: 'Commodities', description: 'Manage commodity prices, units, categories, and market observations.', icon: '/assets/home/futures.svg' },
   ],
   local: [
-    { slug: 'ghana-local-data', title: 'Ghana Local Data', description: 'Publish Ghana-focused economic observations across sectors, institutions, regions, and observatories.', icon: '/assets/forex/ghana.svg' },
+    { slug: 'ghana-economic-observations', title: 'Ghana Economic Observations', description: 'Publish Ghana-focused observations across sectors, institutions, regions, metrics, and observatories.', icon: '/assets/forex/ghana.svg' },
   ],
   etf: [
     { slug: 'core-funds', title: 'Core Fund Details', description: 'Manage ETF profiles, ticker symbols, ISINs, asset class focus, investment strategies, and capital dates.', icon: '/assets/home/etf.svg' },
@@ -156,7 +154,11 @@ function HomePage() {
                     ? '/list/mutual-funds'
                     : category.slug === 'pumps'
                       ? '/list/pumps'
-                : `/category/${category.slug}`
+                      : category.slug === 'economic'
+                        ? '/list/economic'
+                        : category.slug === 'local'
+                          ? '/list/local'
+                          : `/category/${category.slug}`
             )}
           >
             <span className="card-copy">
@@ -1127,6 +1129,552 @@ function recordValue(record: Record<string, unknown>, key: string) {
   return typeof value === 'string' || typeof value === 'number' ? value : ''
 }
 
+const economicIndicatorTypes = [
+  { slug: 'gdp-growth-quarterly', title: 'GDP Growth Quarterly' },
+  { slug: 'gdp-growth-annual', title: 'GDP Growth Annual' },
+  { slug: 'government-gdp-value', title: 'Government GDP Value' },
+  { slug: 'interest-rate', title: 'Interest Rate' },
+  { slug: 'inflation-rate', title: 'Inflation Rate' },
+  { slug: 'unemployment-rate', title: 'Unemployment Rate' },
+  { slug: 'balance-of-trade', title: 'Balance of Trade' },
+  { slug: 'government-debt-to-gdp', title: 'Government Debt to GDP' },
+  { slug: 'government-debt-value', title: 'Government Debt Value' },
+  { slug: 'government-budget-value', title: 'Government Budget Value' },
+  { slug: 'government-revenues', title: 'Government Revenues' },
+  { slug: 'fiscal-expenditure', title: 'Fiscal Expenditure' },
+  { slug: 'government-spending', title: 'Government Spending' },
+] as const
+
+function EconomicTypesPage() {
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <h1 className="page-title category-title">Economic Indicators</h1>
+      <div className="category-grid">
+        {economicIndicatorTypes.map((indicator) => (
+          <button
+            className="category-card"
+            type="button"
+            key={indicator.slug}
+            onClick={() => navigate(`/list/economic/${indicator.slug}`)}
+          >
+            <span className="card-copy">
+              <strong>{indicator.title}</strong>
+              <span>Manage country values, observations, targets, and source data.</span>
+              <small>API resource</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      <SiteFooter />
+    </main>
+  )
+}
+
+function EconomicResourceList({ type }: { type: string }) {
+  const indicator = economicIndicatorTypes.find((item) => item.slug === type) || economicIndicatorTypes[0]
+  const [records, setRecords] = useState<Record<string, unknown>[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      try {
+        const response = await fetch(`${baseUrl}/economic-indicators/${indicator.slug}`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        const data = Array.isArray(result?.data) ? result.data : []
+        if (active) setRecords(data)
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load economic indicators.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [indicator])
+
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <div className="list-toolbar">
+        <button className="settings-button list-settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+        <button className="primary-button create-event-button" type="button" onClick={() => navigate(`/economic/create/${indicator.slug}`)}>Create record</button>
+      </div>
+      <h1 className="page-title category-title">{indicator.title}</h1>
+      <div className="category-grid">
+        {loading && <p className="market-status">Loading records…</p>}
+        {!loading && error && <p className="market-status market-status--error">{error}</p>}
+        {!loading && !error && records.length === 0 && <p className="market-status">No records found.</p>}
+        {records.map((record) => {
+          const id = String(recordValue(record, '_id') || '')
+          const country = String(recordValue(record, 'country') || 'Country')
+          const value = recordValue(record, 'current_value')
+            || recordValue(record, 'current_balance')
+            || recordValue(record, 'current_month')
+            || 'Value'
+          return (
+            <button
+              className="category-card"
+              type="button"
+              key={id}
+              onClick={() => navigate(`/economic/edit/${indicator.slug}/${encodeURIComponent(id)}`)}
+            >
+              <span className="card-copy">
+                <strong>{country}</strong>
+                <span>{String(value)}</span>
+                <small>{recordValue(record, 'year') || recordValue(record, 'quarter') || 'Economic indicator'}</small>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <SiteFooter />
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
+function EconomicForm({ type, record }: { type: string; record?: Record<string, unknown> | null }) {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const indicator = economicIndicatorTypes.find((item) => item.slug === type) || economicIndicatorTypes[0]
+
+  async function submit(eventForm: FormEvent<HTMLFormElement>) {
+    eventForm.preventDefault()
+    setStatus(null)
+    const { baseUrl, credential, headers } = getApiConfig()
+    if (!credential) {
+      setSettingsOpen(true)
+      return
+    }
+    const formData = Object.fromEntries(new FormData(eventForm.currentTarget).entries())
+    const payload: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(formData)) {
+      if (value === '') continue
+      const numericKeys = [
+        'current_value', 'previous_value', 'forecast', 'target_min', 'target_max',
+        'year', 'quarter', 'current_year', 'target_range_min', 'target_range_max',
+        'target', 'current_balance', 'previous_balance', 'exports_value', 'imports_value',
+        'gdp_value', 'total_debt_value', 'revenue_value', 'expenditure_value',
+      ]
+      payload[key] = numericKeys.includes(key) ? Number(value) : String(value)
+    }
+    const dateKeys = ['effective_date', 'next_meeting_date']
+    for (const key of dateKeys) {
+      if (payload[key]) payload[key] = new Date(String(payload[key])).toISOString()
+    }
+
+    try {
+      const id = record ? String(recordValue(record, '_id')) : ''
+      const path = id
+        ? `/economic-indicators/${indicator.slug}/${encodeURIComponent(id)}`
+        : `/economic-indicators/${indicator.slug}`
+      const response = await fetch(`${baseUrl}${path}`, {
+        method: id ? 'PUT' : 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+      setStatus({ type: 'success', text: id ? 'Economic indicator updated.' : 'Economic indicator created.' })
+    } catch (submitError) {
+      setStatus({ type: 'error', text: submitError instanceof Error ? submitError.message : 'Unable to save indicator.' })
+    }
+  }
+
+  const valueFields = () => {
+    if (indicator.slug === 'balance-of-trade') {
+      return (
+        <>
+          <Field label="Current balance" name="current_balance" type="number" required defaultValue={recordValue(record || {}, 'current_balance')} />
+          <Field label="Previous balance" name="previous_balance" type="number" defaultValue={recordValue(record || {}, 'previous_balance')} />
+          <Field label="Exports value" name="exports_value" type="number" required defaultValue={recordValue(record || {}, 'exports_value')} />
+          <Field label="Imports value" name="imports_value" type="number" required defaultValue={recordValue(record || {}, 'imports_value')} />
+          <Field label="Currency" name="currency" required defaultValue={recordValue(record || {}, 'currency') || 'GHS'} />
+        </>
+      )
+    }
+    if (indicator.slug === 'government-budget-value') {
+      return (
+        <>
+          <Field label="Current value" name="current_value" type="number" required defaultValue={recordValue(record || {}, 'current_value')} />
+          <Field label="Revenue value" name="revenue_value" type="number" required defaultValue={recordValue(record || {}, 'revenue_value')} />
+          <Field label="Expenditure value" name="expenditure_value" type="number" required defaultValue={recordValue(record || {}, 'expenditure_value')} />
+          <Field label="Currency" name="currency" required defaultValue={recordValue(record || {}, 'currency') || 'GHS'} />
+        </>
+      )
+    }
+    if (indicator.slug === 'government-debt-to-gdp') {
+      return (
+        <>
+          <Field label="Current value" name="current_value" type="number" required defaultValue={recordValue(record || {}, 'current_value')} />
+          <Field label="GDP value" name="gdp_value" type="number" required defaultValue={recordValue(record || {}, 'gdp_value')} />
+          <Field label="Total debt value" name="total_debt_value" type="number" required defaultValue={recordValue(record || {}, 'total_debt_value')} />
+          <Field label="Target maximum" name="target_max" type="number" required defaultValue={recordValue(record || {}, 'target_max')} />
+        </>
+      )
+    }
+    if (indicator.slug === 'government-debt-value') {
+      return (
+        <>
+          <Field label="Current value" name="current_value" type="number" required defaultValue={recordValue(record || {}, 'current_value')} />
+          <Field label="Current month" name="current_month" defaultValue={recordValue(record || {}, 'current_month')} />
+          <Field label="Current year" name="current_year" type="number" required defaultValue={recordValue(record || {}, 'current_year')} />
+        </>
+      )
+    }
+    if (indicator.slug === 'interest-rate') {
+      return (
+        <>
+          <Field label="Current value" name="current_value" type="number" required defaultValue={recordValue(record || {}, 'current_value')} />
+          <Field label="Previous value" name="previous_value" type="number" defaultValue={recordValue(record || {}, 'previous_value')} />
+          <Field label="Effective date" name="effective_date" type="datetime-local" required defaultValue={datetimeLocalValue(String(recordValue(record || {}, 'effective_date') || '') || undefined)} />
+          <Field label="Target minimum" name="target_range_min" type="number" required defaultValue={recordValue(record || {}, 'target_range_min')} />
+          <Field label="Target maximum" name="target_range_max" type="number" required defaultValue={recordValue(record || {}, 'target_range_max')} />
+        </>
+      )
+    }
+    if (indicator.slug === 'inflation-rate') {
+      return (
+        <>
+          <Field label="Current value" name="current_value" type="number" required defaultValue={recordValue(record || {}, 'current_value')} />
+          <Field label="Previous value" name="previous_value" type="number" defaultValue={recordValue(record || {}, 'previous_value')} />
+          <Field label="Month" name="month" defaultValue={recordValue(record || {}, 'month')} />
+          <Field label="Year" name="year" type="number" required defaultValue={recordValue(record || {}, 'year')} />
+          <Field label="Forecast" name="forecast" type="number" defaultValue={recordValue(record || {}, 'forecast')} />
+          <Field label="Target minimum" name="target_range_min" type="number" required defaultValue={recordValue(record || {}, 'target_range_min')} />
+          <Field label="Target maximum" name="target_range_max" type="number" required defaultValue={recordValue(record || {}, 'target_range_max')} />
+        </>
+      )
+    }
+    return (
+      <>
+        <Field label="Current value" name="current_value" type="number" required defaultValue={recordValue(record || {}, 'current_value')} />
+        <Field label="Previous value" name="previous_value" type="number" defaultValue={recordValue(record || {}, 'previous_value')} />
+        {indicator.slug.includes('government') || indicator.slug.includes('fiscal') ? (
+          <>
+            <Field label="Month" name="month" defaultValue={recordValue(record || {}, 'month')} />
+            <Field label="Year" name="year" type="number" defaultValue={recordValue(record || {}, 'year')} />
+          </>
+        ) : null}
+        <Field label="Currency" name="currency" defaultValue={recordValue(record || {}, 'currency')} />
+      </>
+    )
+  }
+
+  return (
+    <form className="admin-form" onSubmit={submit}>
+      <section className="form-section">
+        <h2>{indicator.title}</h2>
+        <div className="section-fields">
+          <Field label="Country" name="country" required defaultValue={recordValue(record || {}, 'country') || 'Ghana'} />
+          <Field label="Country code" name="country_code" defaultValue={recordValue(record || {}, 'country_code') || 'GH'} />
+          <Field label="Region" name="region" defaultValue={recordValue(record || {}, 'region')} />
+          <Field label="Source" name="source" defaultValue={recordValue(record || {}, 'source')} />
+          {valueFields()}
+        </div>
+      </section>
+      {status && <div className={`form-status form-status--${status.type}`} role="alert">{status.text}</div>}
+      <div className="form-actions">
+        <button className="secondary-button" type="button" onClick={() => navigate(`/list/economic/${type}`)}>Cancel</button>
+        <button className="primary-button" type="submit">{record ? 'Update' : 'Create'} record</button>
+      </div>
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </form>
+  )
+}
+
+function EconomicCreatePage({ type }: { type: string }) {
+  const indicator = economicIndicatorTypes.find((item) => item.slug === type) || economicIndicatorTypes[0]
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <h1 className="page-title form-title">Create {indicator.title}</h1>
+      <EconomicForm type={type} />
+    </main>
+  )
+}
+
+function EconomicEditPage({ type, id }: { type: string; id: string }) {
+  const indicator = economicIndicatorTypes.find((item) => item.slug === type) || economicIndicatorTypes[0]
+  const [record, setRecord] = useState<Record<string, unknown> | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setError('API credentials are required.')
+        return
+      }
+      try {
+        const response = await fetch(`${baseUrl}/economic-indicators/${indicator.slug}`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        const records = Array.isArray(result?.data) ? result.data : []
+        const found = records.find((item: Record<string, unknown>) => String(recordValue(item, '_id')) === id)
+        if (active) setRecord(found || null)
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load indicator.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [id, indicator])
+
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <h1 className="page-title form-title">Edit {indicator.title}</h1>
+      {loading && <p className="market-status">Loading record…</p>}
+      {!loading && error && <p className="market-status market-status--error">{error}</p>}
+      {!loading && !error && <EconomicForm type={type} record={record} />}
+    </main>
+  )
+}
+
+const economicSectors = [
+  'minerals-precious-metals',
+  'agriculture-cash-crops',
+  'energy-utilities',
+  'fixed-income-fx-banking',
+  'ports-trade-payments',
+  'macroeconomic-inflation',
+  'monetary-fiscal-external',
+] as const
+
+function LocalObservationsList() {
+  const [records, setRecords] = useState<Record<string, unknown>[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      try {
+        const response = await fetch(`${baseUrl}/economic-data/observations?limit=100`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        const data = Array.isArray(result?.data) ? result.data : []
+        if (active) setRecords(data)
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load observations.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [])
+
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <div className="list-toolbar">
+        <button className="settings-button list-settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+        <button className="primary-button create-event-button" type="button" onClick={() => navigate('/local/create')}>Create observation</button>
+      </div>
+      <h1 className="page-title category-title">Ghana Economic Observations</h1>
+      <div className="category-grid">
+        {loading && <p className="market-status">Loading observations…</p>}
+        {!loading && error && <p className="market-status market-status--error">{error}</p>}
+        {!loading && !error && records.length === 0 && <p className="market-status">No observations found.</p>}
+        {records.map((record) => {
+          const id = String(recordValue(record, '_id'))
+          return (
+            <button
+              className="category-card"
+              type="button"
+              key={id}
+              onClick={() => navigate(`/local/edit/${encodeURIComponent(id)}`)}
+            >
+              <span className="card-copy">
+                <strong>{String(recordValue(record, 'metric') || recordValue(record, 'indicator') || 'Observation')}</strong>
+                <span>{String(recordValue(record, 'institution') || 'Institution')} · {String(recordValue(record, 'sector') || 'Sector')}</span>
+                <small>{formatEventDate(typeof record.observed_at === 'string' ? record.observed_at : undefined)}</small>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <SiteFooter />
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
+function LocalObservationForm({ record }: { record?: Record<string, unknown> | null }) {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  async function submit(eventForm: FormEvent<HTMLFormElement>) {
+    eventForm.preventDefault()
+    setStatus(null)
+    const { baseUrl, credential, headers } = getApiConfig()
+    if (!credential) {
+      setSettingsOpen(true)
+      return
+    }
+    const formData = Object.fromEntries(new FormData(eventForm.currentTarget).entries())
+    const payload: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(formData)) {
+      if (value === '') continue
+      if (key === 'value') payload[key] = Number(value)
+      else if (key === 'observed_at') payload[key] = new Date(String(value)).toISOString()
+      else payload[key] = String(value)
+    }
+    try {
+      const valuesText = String(formData.values || '').trim()
+      if (valuesText) payload.values = JSON.parse(valuesText)
+      const metadataText = String(formData.metadata || '').trim()
+      if (metadataText) payload.metadata = JSON.parse(metadataText)
+    } catch {
+      setStatus({ type: 'error', text: 'Values and metadata must be valid JSON objects.' })
+      return
+    }
+
+    try {
+      const id = record ? String(recordValue(record, '_id')) : ''
+      const path = id
+        ? `/economic-data/observations/${encodeURIComponent(id)}`
+        : '/economic-data/observations'
+      const response = await fetch(`${baseUrl}${path}`, {
+        method: id ? 'PATCH' : 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+      setStatus({ type: 'success', text: id ? 'Observation updated.' : 'Observation created.' })
+    } catch (submitError) {
+      setStatus({ type: 'error', text: submitError instanceof Error ? submitError.message : 'Unable to save observation.' })
+    }
+  }
+
+  return (
+    <form className="admin-form" onSubmit={submit}>
+      <section className="form-section">
+        <h2>Observation details</h2>
+        <div className="section-fields">
+          <Field label="Country" name="country" required defaultValue={recordValue(record || {}, 'country') || 'Ghana'} />
+          <Field label="Country code" name="country_code" defaultValue={recordValue(record || {}, 'country_code') || 'GH'} />
+          <Field label="Region" name="region" defaultValue={recordValue(record || {}, 'region')} />
+          <label className="form-field">
+            <span>Sector</span>
+            <select name="sector" required defaultValue={String(recordValue(record || {}, 'sector') || economicSectors[0])}>
+              {economicSectors.map((sector) => <option key={sector} value={sector}>{sector}</option>)}
+            </select>
+          </label>
+          <Field label="Institution" name="institution" required defaultValue={recordValue(record || {}, 'institution')} />
+          <Field label="Metric" name="metric" required defaultValue={recordValue(record || {}, 'metric')} />
+          <Field label="Indicator" name="indicator" required defaultValue={recordValue(record || {}, 'indicator')} />
+        </div>
+      </section>
+      <section className="form-section">
+        <h2>Measurement</h2>
+        <div className="section-fields">
+          <Field label="Value" name="value" type="number" defaultValue={recordValue(record || {}, 'value')} />
+          <label className="form-field"><span>Values (JSON)</span><textarea name="values" defaultValue={record?.values ? JSON.stringify(record.values, null, 2) : '{}'} /></label>
+          <Field label="Unit" name="unit" defaultValue={recordValue(record || {}, 'unit')} />
+          <Field label="Currency" name="currency" defaultValue={recordValue(record || {}, 'currency') || 'GHS'} />
+          <Field label="Location" name="location" defaultValue={recordValue(record || {}, 'location')} />
+          <Field label="Grade" name="grade" defaultValue={recordValue(record || {}, 'grade')} />
+          <Field label="Period" name="period" defaultValue={recordValue(record || {}, 'period')} />
+          <Field label="Frequency" name="frequency" defaultValue={recordValue(record || {}, 'frequency')} />
+          <Field label="Observed at" name="observed_at" type="datetime-local" required defaultValue={datetimeLocalValue(typeof record?.observed_at === 'string' ? record.observed_at : undefined)} />
+        </div>
+      </section>
+      <section className="form-section">
+        <h2>Source and notes</h2>
+        <div className="section-fields">
+          <Field label="Source" name="source" defaultValue={recordValue(record || {}, 'source')} />
+          <Field label="Source URL" name="source_url" type="url" defaultValue={recordValue(record || {}, 'source_url')} />
+          <label className="form-field"><span>Metadata (JSON)</span><textarea name="metadata" defaultValue={record?.metadata ? JSON.stringify(record.metadata, null, 2) : '{}'} /></label>
+          <label className="form-field"><span>Notes</span><textarea name="notes" defaultValue={recordValue(record || {}, 'notes')} /></label>
+        </div>
+      </section>
+      {status && <div className={`form-status form-status--${status.type}`} role="alert">{status.text}</div>}
+      <div className="form-actions">
+        <button className="secondary-button" type="button" onClick={() => navigate('/list/local')}>Cancel</button>
+        <button className="primary-button" type="submit">{record ? 'Update' : 'Create'} observation</button>
+      </div>
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </form>
+  )
+}
+
+function LocalCreatePage() {
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <h1 className="page-title form-title">Create Economic Observation</h1>
+      <LocalObservationForm />
+    </main>
+  )
+}
+
+function LocalEditPage({ id }: { id: string }) {
+  const [record, setRecord] = useState<Record<string, unknown> | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setError('API credentials are required.')
+        return
+      }
+      try {
+        const response = await fetch(`${baseUrl}/economic-data/observations/${encodeURIComponent(id)}`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        if (active) setRecord(result?.data || result)
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load observation.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [id])
+
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <h1 className="page-title form-title">Edit Economic Observation</h1>
+      {loading && <p className="market-status">Loading observation…</p>}
+      {!loading && error && <p className="market-status market-status--error">{error}</p>}
+      {!loading && !error && <LocalObservationForm record={record} />}
+    </main>
+  )
+}
+
 function ApiResourceList({
   kind,
 }: {
@@ -1574,6 +2122,12 @@ export default function App() {
     const kind = parts[1] === 'etf' ? 'etfs' : parts[1]
     return <EventsRouteRedirect destination={`/list/${kind}`} />
   }
+  if (parts[0] === 'category' && parts[1] === 'economic') {
+    return <EventsRouteRedirect destination="/list/economic" />
+  }
+  if (parts[0] === 'category' && parts[1] === 'local') {
+    return <EventsRouteRedirect destination="/list/local" />
+  }
   if (parts[0] === 'category' && parts[1]) return <CategoryPage slug={parts[1]} />
   if (parts[0] === 'list' && parts[1] === 'forex' && parts[2]) {
     return <ForexListPage itemSlug={parts[2]} />
@@ -1610,6 +2164,27 @@ export default function App() {
   }
   if (parts[0] === 'edit' && ['etfs', 'mutual-funds', 'pumps'].includes(parts[1]) && parts[2]) {
     return <FundPumpForm kind={parts[1] as 'etfs' | 'mutual-funds' | 'pumps'} identifier={decodeURIComponent(parts[2])} />
+  }
+  if (parts[0] === 'list' && parts[1] === 'economic' && parts[2]) {
+    return <EconomicResourceList type={parts[2]} />
+  }
+  if (parts[0] === 'list' && parts[1] === 'economic') {
+    return <EconomicTypesPage />
+  }
+  if (parts[0] === 'economic' && parts[1] === 'create' && parts[2]) {
+    return <EconomicCreatePage type={parts[2]} />
+  }
+  if (parts[0] === 'economic' && parts[1] === 'edit' && parts[2] && parts[3]) {
+    return <EconomicEditPage type={parts[2]} id={decodeURIComponent(parts[3])} />
+  }
+  if (parts[0] === 'list' && parts[1] === 'local') {
+    return <LocalObservationsList />
+  }
+  if (parts[0] === 'local' && parts[1] === 'create') {
+    return <LocalCreatePage />
+  }
+  if (parts[0] === 'local' && parts[1] === 'edit' && parts[2]) {
+    return <LocalEditPage id={decodeURIComponent(parts[2])} />
   }
   if (parts[0] === 'contribute' && parts[1] && parts[2]) {
     return <ContributeForm categorySlug={parts[1]} itemSlug={parts[2]} />
