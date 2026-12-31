@@ -633,6 +633,10 @@ button {
   color: #e7e9ee;
 }
 
+:root[data-theme='dark'] .site-footer {
+  border-top-color: #303540;
+}
+
 :root[data-theme='dark'] .brand,
 :root[data-theme='dark'] .page-title,
 :root[data-theme='dark'] .card-copy strong,
@@ -644,6 +648,10 @@ button {
 :root[data-theme='dark'] .publish-options label,
 :root[data-theme='dark'] .settings-panel h2,
 :root[data-theme='dark'] .secondary-button {
+  color: #f1f3f6;
+}
+
+:root[data-theme='dark'] .back-button {
   color: #f1f3f6;
 }
 
