@@ -28,6 +28,7 @@ const categories: Category[] = [
   { slug: 'etf', title: 'ETFs', description: 'Add or update core fund details, including ticker symbols, ISINs, asset class focus, investment strategies, and capital dates.', icon: '/assets/home/etf.svg' },
   { slug: 'mutual-funds', title: 'Mutual Funds', description: 'Mutual fund profiles identified by country and code with NAV performance over time.', icon: '/assets/home/mutual.svg' },
   { slug: 'pumps', title: 'Pumps', description: 'Fuel station and diesel prices per litre in GHS, premium grade changes, and historical pricing trends.', icon: '/assets/home/pump.svg' },
+  { slug: 'bonds', title: 'Bonds', description: 'Manage sovereign and corporate bond yields, coupons, maturities, prices, and market observations.', icon: '/assets/flags/Name=United States.svg' },
 ]
 
 const categoryItems: Record<string, SubCategory[]> = {
@@ -158,6 +159,8 @@ function HomePage() {
                         ? '/list/economic'
                         : category.slug === 'local'
                           ? '/list/local'
+                          : category.slug === 'bonds'
+                            ? '/bonds/terms'
                           : `/category/${category.slug}`
             )}
           >
@@ -1982,6 +1985,242 @@ function FundPumpForm({ kind, identifier }: { kind: 'etfs' | 'mutual-funds' | 'p
   )
 }
 
+const bondTerms = [
+  { term: '91D', title: '3 Months' },
+  { term: '182D', title: '6 Months' },
+  { term: '1Y', title: '1 Year' },
+  { term: '2Y', title: '2 Years' },
+  { term: '3Y', title: '3 Years' },
+  { term: '5Y', title: '5 Years' },
+  { term: '7Y', title: '7 Years' },
+  { term: '10Y', title: '10 Years' },
+  { term: '20Y', title: '20 Years' },
+  { term: '30Y', title: '30 Years' },
+  { term: '40Y', title: '40 Years' },
+] as const
+
+type BondRecord = Record<string, unknown> & {
+  _id?: string
+  code?: string
+  name?: string
+  country?: string
+  country_code?: string
+  issuer?: string
+  category?: string
+  yield?: number
+  price?: number | null
+  coupon?: number | null
+  maturity_date?: string | null
+  term_to_maturity?: string
+}
+
+function BondTermsPage() {
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <h1 className="page-title category-title">Contribute to Bonds</h1>
+      <div className="category-grid">
+        {bondTerms.map((item) => (
+          <button
+            className="category-card market-card"
+            type="button"
+            key={item.term}
+            onClick={() => navigate(`/bonds/terms/${encodeURIComponent(item.term)}`)}
+          >
+            <span className="card-copy">
+              <strong>{item.title}</strong>
+              <span>Manage {item.title.toLowerCase()} bond prices, yields, coupons, and maturities.</span>
+              <small>Term: {item.term}</small>
+            </span>
+            <img className="category-art category-art--flag" src="/assets/flags/Name=United States.svg" alt="" />
+          </button>
+        ))}
+      </div>
+      <SiteFooter />
+    </main>
+  )
+}
+
+function BondListPage({ term }: { term: string }) {
+  const [records, setRecords] = useState<BondRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const termTitle = bondTerms.find((item) => item.term === term)?.title || term
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      try {
+        const response = await fetch(`${baseUrl}/bonds?term=${encodeURIComponent(term)}&limit=500`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        const data = Array.isArray(result?.data) ? result.data : []
+        if (active) setRecords(data)
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load bonds.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [term])
+
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <div className="list-toolbar">
+        <button className="settings-button list-settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+        <button className="primary-button create-event-button" type="button" onClick={() => navigate(`/bonds/create/${encodeURIComponent(term)}`)}>Create bond</button>
+      </div>
+      <h1 className="page-title category-title">{termTitle} Bonds</h1>
+      <div className="category-grid">
+        {loading && <p className="market-status">Loading bonds…</p>}
+        {!loading && error && <p className="market-status market-status--error">{error}</p>}
+        {!loading && !error && records.length === 0 && <p className="market-status">No bonds found for {termTitle}.</p>}
+        {records.map((bond) => (
+          <button
+            className="category-card market-card"
+            type="button"
+            key={String(recordValue(bond, '_id') || recordValue(bond, 'code'))}
+            onClick={() => navigate(`/bonds/edit/${encodeURIComponent(String(recordValue(bond, 'code')))}`)}
+          >
+            <span className="card-copy">
+              <strong>{String(recordValue(bond, 'name') || recordValue(bond, 'code') || 'Bond')}</strong>
+              <span>{recordValue(bond, 'issuer') || 'Issuer'} · Yield {recordValue(bond, 'yield') ?? '—'}%</span>
+              <small>{recordValue(bond, 'country') || 'Country'} · {term}</small>
+            </span>
+            <img className="category-art category-art--flag" src="/assets/flags/Name=United States.svg" alt="" />
+          </button>
+        ))}
+      </div>
+      <SiteFooter />
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
+function BondForm({ term = '', code }: { term?: string; code?: string }) {
+  const [record, setRecord] = useState<BondRecord | null>(null)
+  const [loading, setLoading] = useState(Boolean(code))
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const effectiveTerm = term || String(recordValue(record || {}, 'term_to_maturity') || '')
+  const termTitle = bondTerms.find((item) => item.term === effectiveTerm)?.title || effectiveTerm
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      if (!code) {
+        setLoading(false)
+        return
+      }
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      try {
+        const response = await fetch(`${baseUrl}/bonds/${encodeURIComponent(code)}`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        if (active) setRecord(result?.data || null)
+      } catch (loadError) {
+        if (active) setStatus({ type: 'error', text: loadError instanceof Error ? loadError.message : 'Unable to load bond.' })
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [code])
+
+  async function submit(eventForm: FormEvent<HTMLFormElement>) {
+    eventForm.preventDefault()
+    setStatus(null)
+    const { baseUrl, credential, headers } = getApiConfig()
+    if (!credential) {
+      setSettingsOpen(true)
+      return
+    }
+    const formData = Object.fromEntries(new FormData(eventForm.currentTarget).entries())
+    const payload: Record<string, unknown> = {
+      code: String(formData.code),
+      name: String(formData.name),
+      country: String(formData.country),
+      country_code: String(formData.country_code),
+      issuer: String(formData.issuer),
+      category: String(formData.category),
+      yield: Number(formData.yield),
+      term_to_maturity: code ? String(formData.term_to_maturity) : term,
+      price: formData.price === '' ? null : Number(formData.price),
+      coupon: formData.coupon === '' ? null : Number(formData.coupon),
+      maturity_date: formData.maturity_date ? new Date(String(formData.maturity_date)).toISOString() : null,
+    }
+
+    try {
+      const path = code ? `/bonds/${encodeURIComponent(code)}` : '/bonds'
+      const response = await fetch(`${baseUrl}${path}`, {
+        method: code ? 'PUT' : 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+      setStatus({ type: 'success', text: code ? 'Bond updated successfully.' : 'Bond created successfully.' })
+    } catch (submitError) {
+      setStatus({ type: 'error', text: submitError instanceof Error ? submitError.message : 'Unable to save bond.' })
+    }
+  }
+
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+      <h1 className="page-title form-title">{code ? 'Edit' : 'Create'} {termTitle} Bond</h1>
+      {loading ? <p className="market-status">Loading bond…</p> : (
+        <form className="admin-form" onSubmit={submit}>
+          <section className="form-section">
+            <h2>Bond details</h2>
+            <div className="section-fields">
+              <Field label="Code" name="code" required defaultValue={recordValue(record || {}, 'code') || `us-${term.toLowerCase()}`} />
+              <Field label="Name" name="name" required defaultValue={recordValue(record || {}, 'name')} />
+              <Field label="Country" name="country" required defaultValue={recordValue(record || {}, 'country') || 'United States'} />
+              <Field label="Country code" name="country_code" defaultValue={recordValue(record || {}, 'country_code') || 'US'} />
+              <Field label="Issuer" name="issuer" required defaultValue={recordValue(record || {}, 'issuer') || 'United States Treasury'} />
+              <Field label="Category" name="category" required defaultValue={recordValue(record || {}, 'category') || 'Treasury'} />
+              <Field label="Term to maturity" name="term_to_maturity" required defaultValue={recordValue(record || {}, 'term_to_maturity') || term} />
+            </div>
+          </section>
+          <section className="form-section">
+            <h2>Market data</h2>
+            <div className="section-fields">
+              <Field label="Yield" name="yield" type="number" required defaultValue={recordValue(record || {}, 'yield')} />
+              <Field label="Price" name="price" type="number" defaultValue={recordValue(record || {}, 'price') ?? ''} />
+              <Field label="Coupon" name="coupon" type="number" defaultValue={recordValue(record || {}, 'coupon') ?? ''} />
+              <Field label="Maturity date" name="maturity_date" type="date" defaultValue={typeof record?.maturity_date === 'string' ? record.maturity_date.slice(0, 10) : ''} />
+            </div>
+          </section>
+          {status && <div className={`form-status form-status--${status.type}`} role="alert">{status.text}</div>}
+          <div className="form-actions">
+            <button className="secondary-button" type="button" onClick={() => navigate(code ? '/bonds/terms' : `/bonds/terms/${encodeURIComponent(term)}`)}>Cancel</button>
+            <button className="primary-button" type="submit">{code ? 'Update' : 'Create'} bond</button>
+          </div>
+        </form>
+      )}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
 function ContributeForm({ categorySlug, itemSlug }: { categorySlug: string; itemSlug: string }) {
   const category = categories.find((item) => item.slug === categorySlug)
   const item = categoryItems[categorySlug]?.find((entry) => entry.slug === itemSlug)
@@ -2128,6 +2367,9 @@ export default function App() {
   if (parts[0] === 'category' && parts[1] === 'local') {
     return <EventsRouteRedirect destination="/list/local" />
   }
+  if (parts[0] === 'category' && parts[1] === 'bonds') {
+    return <EventsRouteRedirect destination="/bonds/terms" />
+  }
   if (parts[0] === 'category' && parts[1]) return <CategoryPage slug={parts[1]} />
   if (parts[0] === 'list' && parts[1] === 'forex' && parts[2]) {
     return <ForexListPage itemSlug={parts[2]} />
@@ -2185,6 +2427,18 @@ export default function App() {
   }
   if (parts[0] === 'local' && parts[1] === 'edit' && parts[2]) {
     return <LocalEditPage id={decodeURIComponent(parts[2])} />
+  }
+  if (parts[0] === 'bonds' && parts[1] === 'terms' && parts[2]) {
+    return <BondListPage term={decodeURIComponent(parts[2])} />
+  }
+  if (parts[0] === 'bonds' && parts[1] === 'terms') {
+    return <BondTermsPage />
+  }
+  if (parts[0] === 'bonds' && parts[1] === 'create' && parts[2]) {
+    return <BondForm term={decodeURIComponent(parts[2])} />
+  }
+  if (parts[0] === 'bonds' && parts[1] === 'edit' && parts[2]) {
+    return <BondForm term="" code={decodeURIComponent(parts[2])} />
   }
   if (parts[0] === 'contribute' && parts[1] && parts[2]) {
     return <ContributeForm categorySlug={parts[1]} itemSlug={parts[2]} />
