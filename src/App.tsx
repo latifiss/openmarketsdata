@@ -2257,7 +2257,21 @@ function StockCountryList({ countrySlug }: { countrySlug: string }) {
         const response = await fetch(`${baseUrl}/equities/country/${encodeURIComponent(country.code)}`, { headers })
         const result = await response.json().catch(() => null)
         if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
-        const data = Array.isArray(result?.data) ? result.data : []
+        let data = Array.isArray(result?.data) ? result.data : []
+        if (countrySlug === 'ghana-stocks') {
+          data = [
+            {
+              company_id: 'mtngh',
+              about: {
+                company_name: 'MTN Ghana',
+                ticker_symbol: 'MTNGH',
+                industry: 'Telecommunications',
+                exchange_symbol: 'GSE',
+              },
+            },
+            ...data,
+          ]
+        }
         if (active) setRecords(data)
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load stocks.')
