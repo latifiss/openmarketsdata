@@ -172,7 +172,9 @@ function CategoryPage({ slug }: { slug: string }) {
             onClick={() => navigate(
               slug === 'forex'
                 ? `/list/forex/${item.slug}`
-                : `/contribute/${slug}/${item.slug}`
+                : slug === 'crypto'
+                  ? '/list/crypto'
+                  : `/contribute/${slug}/${item.slug}`
             )}
           >
             <span className="card-copy">
@@ -509,6 +511,186 @@ function ForexUpdateForm({ itemSlug, identifier }: { itemSlug: string; identifie
   )
 }
 
+type CryptoRecord = {
+  code: string
+  id: string
+  name: string
+  symbol: string
+  image: string
+  price?: number
+  price_ngn?: number
+  price_ghs?: number
+  price_kes?: number
+  market_cap?: number
+  market_cap_rank?: number
+  fully_diluted_valuation?: number
+  total_volume?: number
+  circulating_supply?: number
+  total_supply?: number
+  max_supply?: number
+  ath?: number
+  atl?: number
+}
+
+const cryptoRecords: CryptoRecord[] = [
+  { code: 'bitcoin', id: 'bitcoin', name: 'Bitcoin', symbol: 'BTC', image: 'https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png' },
+  { code: 'bnb', id: 'binancecoin', name: 'BNB', symbol: 'BNB', image: 'https://coin-images.coingecko.com/coins/images/825/large/bnb-icon2_2x.png' },
+  { code: 'dogecoin', id: 'dogecoin', name: 'Dogecoin', symbol: 'DOGE', image: 'https://coin-images.coingecko.com/coins/images/5/large/dogecoin.png' },
+  { code: 'ethereum', id: 'ethereum', name: 'Ethereum', symbol: 'ETH', image: 'https://coin-images.coingecko.com/coins/images/279/large/ethereum.png' },
+  { code: 'solana', id: 'solana', name: 'Solana', symbol: 'SOL', image: 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png' },
+  { code: 'tether', id: 'tether', name: 'Tether', symbol: 'USDT', image: 'https://coin-images.coingecko.com/coins/images/325/large/Tether.png' },
+  { code: 'xrp', id: 'ripple', name: 'XRP', symbol: 'XRP', image: 'https://coin-images.coingecko.com/coins/images/44/large/xrp-symbol-white-128.png' },
+  { code: 'usdcoin', id: 'usd-coin', name: 'USDC', symbol: 'USDC', image: 'https://coin-images.coingecko.com/coins/images/6319/large/USDC.png' },
+]
+
+function CryptoListPage() {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+      <h1 className="page-title category-title">Contribute to Cryptocurrencies</h1>
+      <div className="category-grid crypto-grid">
+        {cryptoRecords.map((coin) => (
+          <button
+            className="category-card market-card"
+            type="button"
+            key={coin.code}
+            onClick={() => navigate(`/update/crypto/${encodeURIComponent(coin.symbol)}`)}
+          >
+            <span className="card-copy">
+              <strong>{coin.name}</strong>
+              <span>Manage {coin.name} ({coin.symbol}) price, supply, market capitalisation, and regional prices.</span>
+              <small>Last Edited: 28th July</small>
+            </span>
+            <img className="category-art crypto-art" src={coin.image} alt="" />
+          </button>
+        ))}
+      </div>
+      <SiteFooter />
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
+function CryptoUpdateForm({ symbol }: { symbol: string }) {
+  const coin = cryptoRecords.find((item) => item.symbol === symbol) || cryptoRecords[0]
+  const [record, setRecord] = useState<CryptoRecord>(coin)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  useEffect(() => {
+    setRecord(coin)
+  }, [coin])
+
+  async function update(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setStatus(null)
+    const { baseUrl, credential, headers } = getApiConfig()
+    if (!credential) {
+      setSettingsOpen(true)
+      return
+    }
+
+    const formData = Object.fromEntries(new FormData(event.currentTarget).entries())
+    const numericFields = new Set([
+      'price', 'current_price', 'price_ngn', 'price_ghs', 'price_kes',
+      'price_ugx', 'price_xof', 'price_xaf', 'price_zar',
+      'market_cap', 'market_cap_rank', 'fully_diluted_valuation', 'total_volume',
+      'circulating_supply', 'total_supply', 'max_supply', 'ath', 'atl',
+    ])
+    const payload: Record<string, string | number> = { image: coin.image }
+    for (const [key, value] of Object.entries(formData)) {
+      if (value !== '') {
+        payload[key] = numericFields.has(key) ? Number(value) : String(value)
+      }
+    }
+    if (payload.price !== undefined) {
+      payload.current_price = payload.price
+    }
+
+    try {
+      const response = await fetch(`${baseUrl}/crypto/symbols/${encodeURIComponent(coin.symbol)}`, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.message || `Update failed (${response.status})`)
+      setStatus({ type: 'success', text: `${coin.name} updated successfully.` })
+    } catch (updateError) {
+      setStatus({ type: 'error', text: updateError instanceof Error ? updateError.message : 'Unable to update crypto data.' })
+    }
+  }
+
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+      <div className="crypto-form-heading">
+        <img src={coin.image} alt="" />
+        <h1 className="page-title form-title">{coin.name}</h1>
+      </div>
+      <form className="admin-form" onSubmit={update}>
+        <section className="form-section">
+          <h2>Price</h2>
+          <div className="section-fields">
+            <Field label="USD price" name="price" type="number" required defaultValue={record.price} placeholder="e.g. 50000" />
+          </div>
+        </section>
+
+        <section className="form-section">
+          <h2>Regional prices</h2>
+          <div className="section-fields">
+            <Field label="NGN price" name="price_ngn" type="number" defaultValue={record.price_ngn} />
+            <Field label="GHS price" name="price_ghs" type="number" defaultValue={record.price_ghs} />
+            <Field label="KES price" name="price_kes" type="number" defaultValue={record.price_kes} />
+            <Field label="UGX price" name="price_ugx" type="number" />
+            <Field label="XOF price" name="price_xof" type="number" />
+            <Field label="XAF price" name="price_xaf" type="number" />
+            <Field label="ZAR price" name="price_zar" type="number" />
+          </div>
+        </section>
+
+        <section className="form-section">
+          <h2>Market</h2>
+          <div className="section-fields">
+            <Field label="Market cap" name="market_cap" type="number" defaultValue={record.market_cap} />
+            <Field label="Market cap rank" name="market_cap_rank" type="number" defaultValue={record.market_cap_rank} />
+            <Field label="Fully diluted valuation" name="fully_diluted_valuation" type="number" defaultValue={record.fully_diluted_valuation} />
+            <Field label="Total volume" name="total_volume" type="number" defaultValue={record.total_volume} />
+          </div>
+        </section>
+
+        <section className="form-section">
+          <h2>Supply</h2>
+          <div className="section-fields">
+            <Field label="Circulating supply" name="circulating_supply" type="number" defaultValue={record.circulating_supply} />
+            <Field label="Total supply" name="total_supply" type="number" defaultValue={record.total_supply} />
+            <Field label="Max supply" name="max_supply" type="number" defaultValue={record.max_supply} />
+          </div>
+        </section>
+
+        <section className="form-section">
+          <h2>Historical prices</h2>
+          <div className="section-fields">
+            <Field label="All-time high" name="ath" type="number" defaultValue={record.ath} />
+            <Field label="All-time low" name="atl" type="number" defaultValue={record.atl} />
+          </div>
+        </section>
+
+        {status && <div className={`form-status form-status--${status.type}`} role="alert">{status.text}</div>}
+        <div className="form-actions">
+          <button className="secondary-button" type="button" onClick={() => navigate('/list/crypto')}>Cancel</button>
+          <button className="primary-button" type="submit">Update {coin.symbol}</button>
+        </div>
+      </form>
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
 function ContributeForm({ categorySlug, itemSlug }: { categorySlug: string; itemSlug: string }) {
   const category = categories.find((item) => item.slug === categorySlug)
   const item = categoryItems[categorySlug]?.find((entry) => entry.slug === itemSlug)
@@ -648,6 +830,12 @@ export default function App() {
   }
   if (parts[0] === 'update' && parts[1] === 'forex' && parts[2] && parts[3]) {
     return <ForexUpdateForm itemSlug={parts[2]} identifier={decodeURIComponent(parts[3])} />
+  }
+  if (parts[0] === 'list' && parts[1] === 'crypto') {
+    return <CryptoListPage />
+  }
+  if (parts[0] === 'update' && parts[1] === 'crypto' && parts[2]) {
+    return <CryptoUpdateForm symbol={decodeURIComponent(parts[2])} />
   }
   if (parts[0] === 'contribute' && parts[1] && parts[2]) {
     return <ContributeForm categorySlug={parts[1]} itemSlug={parts[2]} />
