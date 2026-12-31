@@ -592,7 +592,9 @@ function ContributeForm({ categorySlug, itemSlug }: { categorySlug: string; item
           <div className="section-fields">
             <Field label="Value" name="value" placeholder="e.g. 2,450.35" />
             <Field label="Change" name="change" placeholder="e.g. 12.40" />
-            <Field label="Change (%)" name="change_percent" placeholder="e.g. 1.25" />
+            {categorySlug !== 'indices' && (
+              <Field label="Change (%)" name="change_percent" placeholder="e.g. 1.25" />
+            )}
             <Field label="Unit" name="unit" placeholder="e.g. GHS, points, index" />
             <Field label="Observation date" name="observed_at" type="date" required />
             <Field label="Source" name="source" placeholder="e.g. Bank of Ghana" required />
