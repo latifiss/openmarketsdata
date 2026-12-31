@@ -97,6 +97,30 @@ function useHashPath() {
   return path
 }
 
+type ThemePreference = 'system' | 'light' | 'dark'
+
+function useTheme() {
+  const [preference, setPreference] = useState<ThemePreference>(() => {
+    const saved = localStorage.getItem('openmarkets-theme')
+    return saved === 'light' || saved === 'dark' ? saved : 'system'
+  })
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const applyTheme = () => {
+      const resolved = preference === 'system' ? (media.matches ? 'dark' : 'light') : preference
+      document.documentElement.dataset.theme = resolved
+      document.documentElement.style.colorScheme = resolved
+    }
+    applyTheme()
+    localStorage.setItem('openmarkets-theme', preference)
+    media.addEventListener('change', applyTheme)
+    return () => media.removeEventListener('change', applyTheme)
+  }, [preference])
+
+  return { preference, setPreference }
+}
+
 function EventsRouteRedirect({ destination = '/list/events' }: { destination?: string }) {
   useEffect(() => {
     navigate(destination)
@@ -105,6 +129,7 @@ function EventsRouteRedirect({ destination = '/list/events' }: { destination?: s
 }
 
 function SiteFooter() {
+  const { preference, setPreference } = useTheme()
   return (
     <footer className="site-footer">
       <div className="footer-inner">
@@ -114,6 +139,22 @@ function SiteFooter() {
           The use of automatic services (robots, crawler, index engine) as well as other methods for systematic
           or regular use is not permitted.
         </p>
+        <div className="theme-control" aria-label="Theme preference">
+          <span>Theme</span>
+          <div className="theme-options">
+            {(['system', 'light', 'dark'] as ThemePreference[]).map((option) => (
+              <button
+                type="button"
+                key={option}
+                className={preference === option ? 'active' : ''}
+                aria-pressed={preference === option}
+                onClick={() => setPreference(option)}
+              >
+                {option.charAt(0).toUpperCase() + option.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </footer>
   )
@@ -2818,6 +2859,7 @@ function ContributeForm({ categorySlug, itemSlug }: { categorySlug: string; item
 export default function App() {
   const path = useHashPath()
   const parts = path.split('/').filter(Boolean)
+  useTheme()
 
   if (parts[0] === 'category' && parts[1] === 'events') {
     return <EventsRouteRedirect />

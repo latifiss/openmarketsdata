@@ -9,6 +9,17 @@
     <meta property="og:title" content="Open Markets Data" />
     <meta property="og:description" content="Administration portal for market data and economic records." />
     <meta property="og:type" content="website" />
+    <script>
+      (() => {
+        const saved = localStorage.getItem('openmarkets-theme')
+        const preference = saved === 'light' || saved === 'dark' ? saved : 'system'
+        const theme = preference === 'system'
+          ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : preference
+        document.documentElement.dataset.theme = theme
+        document.documentElement.style.colorScheme = theme
+      })()
+    </script>
     <title>Open Markets Data</title>
   </head>
   <body>

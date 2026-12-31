@@ -584,6 +584,152 @@ button {
   font-size: 28px;
 }
 
+.theme-control {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 28px;
+  color: #626976;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.theme-options {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #dad6ca;
+  border-radius: 999px;
+  background: #f7f7f4;
+}
+
+.theme-options button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #626976;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.theme-options button.active {
+  background: #ffffff;
+  color: #161616;
+  box-shadow: 0 1px 4px rgba(21, 28, 38, 0.12);
+}
+
+:root[data-theme='dark'] {
+  color: #e7e9ee;
+  background: #111318;
+}
+
+:root[data-theme='dark'] body,
+:root[data-theme='dark'] .page,
+:root[data-theme='dark'] .site-footer,
+:root[data-theme='dark'] .settings-panel {
+  background: #111318;
+  color: #e7e9ee;
+}
+
+:root[data-theme='dark'] .brand,
+:root[data-theme='dark'] .page-title,
+:root[data-theme='dark'] .card-copy strong,
+:root[data-theme='dark'] .follow,
+:root[data-theme='dark'] .follow strong,
+:root[data-theme='dark'] .social-links a,
+:root[data-theme='dark'] .settings-close,
+:root[data-theme='dark'] .form-field > span,
+:root[data-theme='dark'] .publish-options label,
+:root[data-theme='dark'] .settings-panel h2,
+:root[data-theme='dark'] .secondary-button {
+  color: #f1f3f6;
+}
+
+:root[data-theme='dark'] .copyright,
+:root[data-theme='dark'] .footer-links,
+:root[data-theme='dark'] .disclaimer,
+:root[data-theme='dark'] .card-copy > span,
+:root[data-theme='dark'] .card-copy small,
+:root[data-theme='dark'] .market-status,
+:root[data-theme='dark'] .theme-control {
+  color: #aeb4bf;
+}
+
+:root[data-theme='dark'] .contribution-card,
+:root[data-theme='dark'] .category-card,
+:root[data-theme='dark'] .form-section,
+:root[data-theme='dark'] .settings-panel,
+:root[data-theme='dark'] .back-button,
+:root[data-theme='dark'] .settings-button,
+:root[data-theme='dark'] .theme-options,
+:root[data-theme='dark'] .market-status {
+  background: #181b22;
+  border-color: #303540;
+}
+
+:root[data-theme='dark'] .contribution-card:hover,
+:root[data-theme='dark'] .category-card:hover {
+  border-color: #4a94ee;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme='dark'] .form-field input,
+:root[data-theme='dark'] .form-field select,
+:root[data-theme='dark'] .form-field textarea,
+:root[data-theme='dark'] .form-section textarea,
+:root[data-theme='dark'] .crypto-art {
+  background: #1d2028;
+  border-color: #3a3f49;
+  color: #f1f3f6;
+}
+
+:root[data-theme='dark'] .form-field input::placeholder,
+:root[data-theme='dark'] .form-field textarea::placeholder {
+  color: #858c99;
+}
+
+:root[data-theme='dark'] .form-section h2 {
+  color: #b8bdc7;
+}
+
+:root[data-theme='dark'] .secondary-button {
+  background: #181b22;
+  box-shadow: inset 0 0 0 1px #3a3f49;
+}
+
+:root[data-theme='dark'] .theme-options {
+  background: #181b22;
+}
+
+:root[data-theme='dark'] .theme-options button {
+  color: #aeb4bf;
+}
+
+:root[data-theme='dark'] .theme-options button.active {
+  background: #303540;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+:root[data-theme='dark'] .settings-backdrop {
+  background: rgba(8, 10, 14, 0.72);
+}
+
+:root[data-theme='dark'] .form-status--success {
+  background: #173521;
+  color: #9de2ad;
+  border-color: #2f6540;
+}
+
+:root[data-theme='dark'] .form-status--error,
+:root[data-theme='dark'] .market-status--error {
+  background: #3a2022;
+  color: #f1aaaa;
+  border-color: #754044;
+}
+
 @media (max-width: 900px) {
   .contribution-grid {
     grid-template-columns: 1fr 1fr;
