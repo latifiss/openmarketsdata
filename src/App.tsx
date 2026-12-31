@@ -1988,6 +1988,7 @@ function FundPumpForm({ kind, identifier }: { kind: 'etfs' | 'mutual-funds' | 'p
 const bondTerms = [
   { term: '91D', title: '3 Months' },
   { term: '182D', title: '6 Months' },
+  { term: '9M', title: '9 Months' },
   { term: '1Y', title: '1 Year' },
   { term: '2Y', title: '2 Years' },
   { term: '3Y', title: '3 Years' },
@@ -2032,7 +2033,6 @@ function BondTermsPage() {
               <span>Manage {item.title.toLowerCase()} bond prices, yields, coupons, and maturities.</span>
               <small>Term: {item.term}</small>
             </span>
-            <img className="category-art category-art--flag" src="/assets/flags/Name=United States.svg" alt="" />
           </button>
         ))}
       </div>
