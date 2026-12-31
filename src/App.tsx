@@ -105,22 +105,12 @@ function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="footer-inner">
-        <p className="copyright">© Copyright 2026 Ghanaopoliton</p>
+        <p className="copyright">© Copyright 2026 Open Markets Data</p>
         <p className="footer-links">Terms of use · Cookie policy · Privacy policy · Transparency statement</p>
         <p className="disclaimer">
           The use of automatic services (robots, crawler, index engine) as well as other methods for systematic
           or regular use is not permitted.
         </p>
-        <div className="follow">
-          <strong>Follow us</strong>
-          <div className="social-links" aria-label="Social links">
-            <a href="#" aria-label="TikTok">♪</a>
-            <a href="#" aria-label="Instagram">◎</a>
-            <a href="#" aria-label="Facebook">f</a>
-            <a href="#" aria-label="LinkedIn">in</a>
-            <a href="#" aria-label="X">𝕏</a>
-          </div>
-        </div>
       </div>
     </footer>
   )

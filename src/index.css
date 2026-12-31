@@ -265,44 +265,6 @@ button {
   margin-bottom: 52px !important;
 }
 
-.follow {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  color: #161616;
-  padding-top: 20px;
-  border-top: 1px solid transparent;
-}
-
-.follow strong {
-  font-size: 16px;
-}
-
-.social-links {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.social-links a {
-  width: 29px;
-  height: 29px;
-  display: grid;
-  place-items: center;
-  color: #161616;
-  text-decoration: none;
-  font-size: 21px;
-  font-weight: 800;
-  border: 1.5px solid #161616;
-  border-radius: 7px;
-}
-
-.social-links a:nth-child(1),
-.social-links a:nth-child(5) {
-  border: 0;
-  border-radius: 0;
-}
-
 .form-page {
   padding-bottom: 50px;
 }
@@ -638,16 +600,6 @@ button {
 
   .disclaimer {
     margin-bottom: 38px !important;
-  }
-
-  .follow {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .social-links {
-    gap: 16px;
   }
 
   .settings-button {
