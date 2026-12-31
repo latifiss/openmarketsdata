@@ -428,7 +428,7 @@ function ForexUpdateForm({ itemSlug, identifier }: { itemSlug: string; identifie
     const formData = Object.fromEntries(new FormData(event.currentTarget).entries())
     const payload: Record<string, string | number> = {}
     for (const [key, value] of Object.entries(formData)) {
-      if (value !== '') payload[key] = ['buying_price', 'selling_price', 'midrate_price', 'currentPrice', 'percentage_change', 'monthly_change', 'yearly_change'].includes(key)
+      if (value !== '') payload[key] = ['buying_price', 'selling_price', 'midrate_price', 'currentPrice'].includes(key)
         ? Number(value)
         : String(value)
     }
@@ -494,9 +494,6 @@ function ForexUpdateForm({ itemSlug, identifier }: { itemSlug: string; identifie
                 <h2>Market data</h2>
                 <div className="section-fields">
                   <Field label="Current price" name="currentPrice" type="number" required defaultValue={record?.currentPrice} />
-                  <Field label="Percentage change" name="percentage_change" type="number" defaultValue={record?.percentage_change} />
-                  <Field label="Monthly change" name="monthly_change" type="number" defaultValue={record?.monthly_change} />
-                  <Field label="Yearly change" name="yearly_change" type="number" defaultValue={record?.yearly_change} />
                 </div>
               </section>
             </>
