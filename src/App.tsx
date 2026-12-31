@@ -175,7 +175,9 @@ function CategoryPage({ slug }: { slug: string }) {
                   ? '/list/crypto'
                   : slug === 'commodities'
                     ? '/list/commodities'
-                    : `/contribute/${slug}/${item.slug}`
+                    : slug === 'events'
+                      ? '/list/events'
+                      : `/contribute/${slug}/${item.slug}`
             )}
           >
             <span className="card-copy">
@@ -834,6 +836,272 @@ function CommodityUpdateForm({ code }: { code: string }) {
   )
 }
 
+type EventRecord = {
+  _id?: string
+  code: string
+  title: string
+  type: 'economic' | 'earnings' | 'dividend' | 'ipo' | 'treasury'
+  actual?: string
+  forecast?: string
+  previous?: string
+  date: string
+  state?: string
+}
+
+const eventStateOptions: Record<EventRecord['type'], string[]> = {
+  treasury: ['oversubscribed', 'undersubscribed', 'suspended'],
+  economic: ['beat', 'missed', 'met'],
+  earnings: ['beat', 'missed', 'met'],
+  ipo: ['priced', 'withdrawn', 'delayed', 'completed'],
+  dividend: ['announced', 'increased', 'decreased', 'suspended'],
+}
+
+function formatEventDate(value?: string) {
+  if (!value) return 'Date unavailable'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Date unavailable'
+  return date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function datetimeLocalValue(value?: string) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const offset = date.getTimezoneOffset()
+  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16)
+}
+
+function EventForm({
+  event,
+  onSaved,
+}: {
+  event?: EventRecord | null
+  onSaved: () => void
+}) {
+  const [type, setType] = useState<EventRecord['type']>(event?.type || 'economic')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  async function submit(eventForm: FormEvent<HTMLFormElement>) {
+    eventForm.preventDefault()
+    setStatus(null)
+    const { baseUrl, credential, headers } = getApiConfig()
+    if (!credential) {
+      setSettingsOpen(true)
+      return
+    }
+
+    const formData = Object.fromEntries(new FormData(eventForm.currentTarget).entries())
+    const payload: Record<string, string> = {
+      code: String(formData.code).trim(),
+      title: String(formData.title).trim(),
+      type,
+      date: new Date(String(formData.date)).toISOString(),
+    }
+    for (const key of ['actual', 'forecast', 'previous', 'state'] as const) {
+      const value = String(formData[key] || '').trim()
+      if (value) payload[key] = value
+    }
+
+    try {
+      const url = event
+        ? `${baseUrl}/events/codes/${encodeURIComponent(event.code)}`
+        : `${baseUrl}/events`
+      const response = await fetch(url, {
+        method: event ? 'PUT' : 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+      }
+      setStatus({ type: 'success', text: event ? 'Event updated successfully.' : 'Event created successfully.' })
+      onSaved()
+    } catch (submitError) {
+      setStatus({ type: 'error', text: submitError instanceof Error ? submitError.message : 'Unable to save event.' })
+    }
+  }
+
+  return (
+    <form className="admin-form" onSubmit={submit}>
+      <section className="form-section">
+        <h2>Event details</h2>
+        <div className="section-fields">
+          <Field label="Event code" name="code" required defaultValue={event?.code} placeholder="e.g. GH-CPI-2026" />
+          <Field label="Title" name="title" required defaultValue={event?.title} placeholder="e.g. Ghana Consumer Price Index" />
+          <label className="form-field">
+            <span>Type</span>
+            <select name="type" value={type} onChange={(change) => setType(change.target.value as EventRecord['type'])}>
+              <option value="economic">Economic</option>
+              <option value="earnings">Earnings</option>
+              <option value="dividend">Dividend</option>
+              <option value="ipo">IPO</option>
+              <option value="treasury">Treasury</option>
+            </select>
+          </label>
+          <Field label="Date" name="date" type="datetime-local" required defaultValue={datetimeLocalValue(event?.date)} />
+          <label className="form-field">
+            <span>State</span>
+            <select name="state" defaultValue={event?.state || ''}>
+              <option value="">No state</option>
+              {eventStateOptions[type].map((state) => (
+                <option key={state} value={state}>{state.charAt(0).toUpperCase() + state.slice(1)}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section className="form-section">
+        <h2>Values</h2>
+        <div className="section-fields">
+          <Field label="Actual" name="actual" defaultValue={event?.actual} placeholder="Actual value" />
+          <Field label="Forecast" name="forecast" defaultValue={event?.forecast} placeholder="Forecast value" />
+          <Field label="Previous" name="previous" defaultValue={event?.previous} placeholder="Previous value" />
+        </div>
+      </section>
+
+      {status && <div className={`form-status form-status--${status.type}`} role="alert">{status.text}</div>}
+      <div className="form-actions">
+        <button className="secondary-button" type="button" onClick={() => navigate('/list/events')}>Cancel</button>
+        <button className="primary-button" type="submit">{event ? 'Update event' : 'Create event'}</button>
+      </div>
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </form>
+  )
+}
+
+function EventsListPage() {
+  const [events, setEvents] = useState<EventRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      try {
+        const response = await fetch(`${baseUrl}/events?limit=100&sortBy=date&sort=asc`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) {
+          throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        }
+        const records = Array.isArray(result?.events)
+          ? result.events
+          : Array.isArray(result?.data)
+            ? result.data
+            : []
+        if (active) setEvents(records)
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load events.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [])
+
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <div className="list-toolbar">
+        <button className="settings-button list-settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+        <button className="primary-button create-event-button" type="button" onClick={() => navigate('/event/create')}>Create event</button>
+      </div>
+      <h1 className="page-title category-title">Events Calendar</h1>
+      <div className="category-grid">
+        {loading && <p className="market-status">Loading events…</p>}
+        {!loading && error && <p className="market-status market-status--error">{error}</p>}
+        {!loading && !error && events.length === 0 && <p className="market-status">No events found.</p>}
+        {events.map((event) => (
+          <button
+            className="category-card"
+            type="button"
+            key={event._id || event.code}
+            onClick={() => navigate(`/event/edit/${encodeURIComponent(event.code)}`)}
+          >
+            <span className="card-copy">
+              <strong>{event.title}</strong>
+              <span>{event.type.charAt(0).toUpperCase() + event.type.slice(1)} · {event.state || 'No state'}</span>
+              <small>{formatEventDate(event.date)}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      <SiteFooter />
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
+function EventCreatePage() {
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <h1 className="page-title form-title">Create Event</h1>
+      <EventForm onSaved={() => navigate('/list/events')} />
+    </main>
+  )
+}
+
+function EventEditPage({ code }: { code: string }) {
+  const [event, setEvent] = useState<EventRecord | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      try {
+        const response = await fetch(`${baseUrl}/events/codes/${encodeURIComponent(code)}`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        if (active) setEvent(result?.data || result)
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load event.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [code])
+
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <h1 className="page-title form-title">Edit Event</h1>
+      {loading && <p className="market-status">Loading event…</p>}
+      {!loading && error && <p className="market-status market-status--error">{error}</p>}
+      {!loading && !error && event && (
+        <EventForm event={event} onSaved={() => navigate('/list/events')} />
+      )}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
 function ContributeForm({ categorySlug, itemSlug }: { categorySlug: string; itemSlug: string }) {
   const category = categories.find((item) => item.slug === categorySlug)
   const item = categoryItems[categorySlug]?.find((entry) => entry.slug === itemSlug)
@@ -985,6 +1253,15 @@ export default function App() {
   }
   if (parts[0] === 'update' && parts[1] === 'commodity' && parts[2]) {
     return <CommodityUpdateForm code={decodeURIComponent(parts[2])} />
+  }
+  if (parts[0] === 'list' && parts[1] === 'events') {
+    return <EventsListPage />
+  }
+  if (parts[0] === 'event' && parts[1] === 'create') {
+    return <EventCreatePage />
+  }
+  if (parts[0] === 'event' && parts[1] === 'edit' && parts[2]) {
+    return <EventEditPage code={decodeURIComponent(parts[2])} />
   }
   if (parts[0] === 'contribute' && parts[1] && parts[2]) {
     return <ContributeForm categorySlug={parts[1]} itemSlug={parts[2]} />

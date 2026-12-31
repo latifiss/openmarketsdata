@@ -526,6 +526,28 @@ button {
   margin: 0;
 }
 
+.list-toolbar {
+  max-width: 900px;
+  width: calc(100% - 32px);
+  margin: 0 auto 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
+  min-height: 52px;
+}
+
+.list-settings-button {
+  position: static;
+  margin: 0;
+}
+
+.create-event-button {
+  height: 44px;
+  font-size: 15px;
+  padding: 0 20px;
+}
+
 .settings-backdrop {
   position: fixed;
   inset: 0;
