@@ -311,50 +311,50 @@ function forexFlag(code?: string) {
   return country ? `/assets/flags/Name=${country}.svg` : '/assets/forex/world.svg'
 }
 
-function ForexListPage({ itemSlug }: { itemSlug: string }) {
-  const [records, setRecords] = useState<ForexRecord[]>([])
-  const [loading, setLoading] = useState(true)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [error, setError] = useState('')
+const internationalForexPairs: ForexRecord[] = [
+  { code: 'EURUSD', name: 'Euro to US Dollar', from_currency: 'Euro', from_code: 'EUR', to_currency: 'US Dollar', to_code: 'USD' },
+  { code: 'GBPUSD', name: 'Pound Sterling to US Dollar', from_currency: 'Pound Sterling', from_code: 'GBP', to_currency: 'US Dollar', to_code: 'USD' },
+  { code: 'USDJPY', name: 'US Dollar to Japanese Yen', from_currency: 'US Dollar', from_code: 'USD', to_currency: 'Japanese Yen', to_code: 'JPY' },
+  { code: 'AUDUSD', name: 'Australian Dollar to US Dollar', from_currency: 'Australian Dollar', from_code: 'AUD', to_currency: 'US Dollar', to_code: 'USD' },
+  { code: 'USDCAD', name: 'US Dollar to Canadian Dollar', from_currency: 'US Dollar', from_code: 'USD', to_currency: 'Canadian Dollar', to_code: 'CAD' },
+  { code: 'NZDUSD', name: 'New Zealand Dollar to US Dollar', from_currency: 'New Zealand Dollar', from_code: 'NZD', to_currency: 'US Dollar', to_code: 'USD' },
+  { code: 'USDCHF', name: 'US Dollar to Swiss Franc', from_currency: 'US Dollar', from_code: 'USD', to_currency: 'Swiss Franc', to_code: 'CHF' },
+]
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      const { baseUrl, credential, headers } = getApiConfig()
-      if (!credential) {
-        setLoading(false)
-        setSettingsOpen(true)
-        return
-      }
-      const path = itemSlug === 'bog-interbank-rates'
-        ? '/forex/interbank-pairs'
-        : '/forex/pairs'
-      try {
-        const response = await fetch(`${baseUrl}${path}`, { headers })
-        const result = await response.json().catch(() => null)
-        if (!response.ok) throw new Error(result?.message || `Request failed (${response.status})`)
-        let data = Array.isArray(result?.data) ? result.data : []
-        if (itemSlug === 'ghana-cedi-pairs') {
-          data = data.filter((record: ForexRecord) =>
-            record.from_code?.toUpperCase() === 'GHS' ||
-            record.to_code?.toUpperCase() === 'GHS'
-          )
-        } else if (itemSlug === 'international-pairs') {
-          data = data.filter((record: ForexRecord) =>
-            record.from_code?.toUpperCase() !== 'GHS' &&
-            record.to_code?.toUpperCase() !== 'GHS'
-          )
-        }
-        if (active) setRecords(data)
-      } catch (loadError) {
-        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load forex pairs.')
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    load()
-    return () => { active = false }
-  }, [itemSlug])
+const ghanaCediForexPairs: ForexRecord[] = [
+  { code: 'USDGHS', name: 'US Dollar to Ghana Cedi', from_currency: 'US Dollar', from_code: 'USD', to_currency: 'Ghana Cedi', to_code: 'GHS' },
+  { code: 'GBPGHS', name: 'Pounds Sterling to Ghana Cedi', from_currency: 'Pounds Sterling', from_code: 'GBP', to_currency: 'Ghana Cedi', to_code: 'GHS' },
+  { code: 'EURGHS', name: 'Euro to Ghana Cedi', from_currency: 'Euro', from_code: 'EUR', to_currency: 'Ghana Cedi', to_code: 'GHS' },
+  { code: 'NGNGHS', name: 'Nigerian Naira to Ghana Cedi', from_currency: 'Nigerian Naira', from_code: 'NGN', to_currency: 'Ghana Cedi', to_code: 'GHS' },
+  { code: 'ZARGHS', name: 'South African Rand to Ghana Cedi', from_currency: 'South African Rand', from_code: 'ZAR', to_currency: 'Ghana Cedi', to_code: 'GHS' },
+  { code: 'CADGHS', name: 'Canadian Dollar to Ghana Cedi', from_currency: 'Canadian Dollar', from_code: 'CAD', to_currency: 'Ghana Cedi', to_code: 'GHS' },
+  { code: 'AUDGHS', name: 'Australian Dollar to Ghana Cedi', from_currency: 'Australian Dollar', from_code: 'AUD', to_currency: 'Ghana Cedi', to_code: 'GHS' },
+  { code: 'KESGHS', name: 'Kenyan Shilling to Ghana Cedi', from_currency: 'Kenyan Shilling', from_code: 'KES', to_currency: 'Ghana Cedi', to_code: 'GHS' },
+  { code: 'CNYGHS', name: 'Chinese Yuan to Ghana Cedi', from_currency: 'Chinese Yuan', from_code: 'CNY', to_currency: 'Ghana Cedi', to_code: 'GHS' },
+  { code: 'JPGHS', name: 'Japanese Yen to Ghana Cedi', from_currency: 'Japanese Yen', from_code: 'JPY', to_currency: 'Ghana Cedi', to_code: 'GHS' },
+]
+
+const bogInterbankPairs: ForexRecord[] = [
+  { code: 'USDGHS', name: 'Cedi to US Dollar', bankName: 'Bank of Ghana', bankCode: 'BOG-USDGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'US Dollar', to_code: 'USD' },
+  { code: 'GBPGHS', name: 'Cedi to Pounds Sterling', bankName: 'Bank of Ghana', bankCode: 'BOG-GBPGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'Pound Sterling', to_code: 'GBP' },
+  { code: 'EURGHS', name: 'Cedi to Euro', bankName: 'Bank of Ghana', bankCode: 'BOG-EURGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'Euro', to_code: 'EUR' },
+  { code: 'NGNGHS', name: 'Cedi to Naira', bankName: 'Bank of Ghana', bankCode: 'BOG-NGNGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'Nigerian Naira', to_code: 'NGN' },
+  { code: 'ZARGHS', name: 'Cedi to Rand', bankName: 'Bank of Ghana', bankCode: 'BOG-ZARGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'South African Rand', to_code: 'ZAR' },
+  { code: 'CADGHS', name: 'Cedi to Canadian Dollar', bankName: 'Bank of Ghana', bankCode: 'BOG-CADGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'Canadian Dollar', to_code: 'CAD' },
+  { code: 'AUDGHS', name: 'Cedi to Australian Dollar', bankName: 'Bank of Ghana', bankCode: 'BOG-AUDGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'Australian Dollar', to_code: 'AUD' },
+  { code: 'KESGHS', name: 'Cedi to Kenyan Shilling', bankName: 'Bank of Ghana', bankCode: 'BOG-KESGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'Kenyan Shilling', to_code: 'KES' },
+  { code: 'CNYGHS', name: 'Cedi to Yuan', bankName: 'Bank of Ghana', bankCode: 'BOG-CNYGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'Chinese Yuan', to_code: 'CNY' },
+  { code: 'CEFAGHS', name: 'Cedi to CEFA', bankName: 'Bank of Ghana', bankCode: 'BOG-CEFAGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'CFA Franc', to_code: 'XAF' },
+  { code: 'JPYGHS', name: 'Cedi to Yen', bankName: 'Bank of Ghana', bankCode: 'BOG-JPYGHS', from_currency: 'Ghana Cedi', from_code: 'GHS', to_currency: 'Japanese Yen', to_code: 'JPY' },
+]
+
+function ForexListPage({ itemSlug }: { itemSlug: string }) {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const records = itemSlug === 'bog-interbank-rates'
+    ? bogInterbankPairs
+    : itemSlug === 'ghana-cedi-pairs'
+      ? ghanaCediForexPairs
+      : internationalForexPairs
 
   const title = itemSlug === 'international-pairs'
     ? 'International Forex Pairs'
@@ -368,11 +368,6 @@ function ForexListPage({ itemSlug }: { itemSlug: string }) {
       <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
       <h1 className="page-title category-title">Contribute to {title}</h1>
       <div className="category-grid">
-        {loading && <p className="market-status">Loading market pairs…</p>}
-        {!loading && error && <p className="market-status market-status--error">{error}</p>}
-        {!loading && !error && records.length === 0 && (
-          <p className="market-status">No pairs found for this market.</p>
-        )}
         {records.map((record) => {
           const interbank = itemSlug === 'bog-interbank-rates'
           const pairCode = interbank ? record.code : record.code
@@ -409,56 +404,18 @@ function ForexListPage({ itemSlug }: { itemSlug: string }) {
 
 function ForexUpdateForm({ itemSlug, identifier }: { itemSlug: string; identifier: string }) {
   const interbank = itemSlug === 'bog-interbank-rates'
-  const [record, setRecord] = useState<ForexRecord | null>(null)
-  const [loading, setLoading] = useState(true)
+  const staticPair = interbank
+    ? bogInterbankPairs.find((pair) => pair.code === identifier)
+    : itemSlug === 'ghana-cedi-pairs'
+      ? ghanaCediForexPairs.find((pair) => pair.code === identifier)
+      : internationalForexPairs.find((pair) => pair.code === identifier)
+  const [record, setRecord] = useState<ForexRecord | null>(staticPair || null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
-    let active = true
-    async function load() {
-      const { baseUrl, credential, headers } = getApiConfig()
-      if (!credential) {
-        setLoading(false)
-        setSettingsOpen(true)
-        return
-      }
-      try {
-        if (interbank) {
-          const paths = [
-            `/forex/interbank-pairs/code/${encodeURIComponent(identifier)}`,
-            `/forex/interbank-pairs/banks/${encodeURIComponent(identifier)}`,
-            `/forex/interbank-pairs/${encodeURIComponent(identifier)}`,
-          ]
-          let loaded: ForexRecord | null = null
-          let lastMessage = 'Unable to load record.'
-          for (const path of paths) {
-            const response = await fetch(`${baseUrl}${path}`, { headers })
-            const result = await response.json().catch(() => null)
-            if (response.ok) {
-              loaded = result?.data || null
-              break
-            }
-            lastMessage = result?.message || `Request failed (${response.status})`
-          }
-          if (!loaded) throw new Error(lastMessage)
-          if (active) setRecord(loaded)
-        } else {
-          const path = `/forex/pairs/${encodeURIComponent(identifier)}`
-          const response = await fetch(`${baseUrl}${path}`, { headers })
-          const result = await response.json().catch(() => null)
-          if (!response.ok) throw new Error(result?.message || `Request failed (${response.status})`)
-          if (active) setRecord(result?.data || null)
-        }
-      } catch (loadError) {
-        if (active) setStatus({ type: 'error', text: loadError instanceof Error ? loadError.message : 'Unable to load record.' })
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    load()
-    return () => { active = false }
-  }, [identifier, interbank])
+    setRecord(staticPair || null)
+  }, [identifier, interbank, staticPair])
 
   async function update(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -499,8 +456,7 @@ function ForexUpdateForm({ itemSlug, identifier }: { itemSlug: string; identifie
       <BrandHeader back />
       <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
       <h1 className="page-title form-title">{title}</h1>
-      {loading ? <p className="market-status">Loading record…</p> : (
-        <form className="admin-form" onSubmit={update}>
+      <form className="admin-form" onSubmit={update}>
           {interbank ? (
             <>
               <section className="form-section">
@@ -551,7 +507,6 @@ function ForexUpdateForm({ itemSlug, identifier }: { itemSlug: string; identifie
             <button className="primary-button" type="submit">Update data</button>
           </div>
         </form>
-      )}
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
     </main>
   )
