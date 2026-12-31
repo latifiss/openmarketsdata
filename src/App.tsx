@@ -121,6 +121,70 @@ function useTheme() {
   return { preference, setPreference }
 }
 
+function useFormDraftPersistence(route: string) {
+  useEffect(() => {
+    const key = `openmarkets-form-draft:${route}`
+    let form: HTMLFormElement | null = null
+    let restoreTimer = 0
+
+    const getDraft = (): Record<string, unknown> => {
+      try {
+        return JSON.parse(localStorage.getItem(key) || '{}') as Record<string, unknown>
+      } catch {
+        return {}
+      }
+    }
+
+    const saveDraft = () => {
+      if (!form) return
+      const draft: Record<string, unknown> = {}
+      form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[name]').forEach((field) => {
+        if (field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio')) {
+          draft[field.name] = field.checked
+        } else {
+          draft[field.name] = field.value
+        }
+      })
+      localStorage.setItem(key, JSON.stringify(draft))
+    }
+
+    const restoreDraft = () => {
+      form = document.querySelector('.admin-form') as HTMLFormElement | null
+      if (!form) return
+      const draft = getDraft()
+      form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[name]').forEach((field) => {
+        const value = draft[field.name]
+        if (value === undefined) return
+        if (field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio')) {
+          field.checked = Boolean(value)
+        } else {
+          field.value = String(value)
+          field.dispatchEvent(new Event('change', { bubbles: true }))
+        }
+      })
+      saveDraft()
+    }
+
+    restoreTimer = window.setTimeout(restoreDraft, 0)
+    document.addEventListener('input', saveDraft, true)
+    document.addEventListener('change', saveDraft, true)
+
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('.admin-form .form-status--success')) {
+        localStorage.removeItem(key)
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+
+    return () => {
+      window.clearTimeout(restoreTimer)
+      document.removeEventListener('input', saveDraft, true)
+      document.removeEventListener('change', saveDraft, true)
+      observer.disconnect()
+    }
+  }, [route])
+}
+
 function EventsRouteRedirect({ destination = '/list/events' }: { destination?: string }) {
   useEffect(() => {
     navigate(destination)
@@ -366,7 +430,9 @@ function getApiConfig() {
   const baseUrl = (localStorage.getItem('marketsApiUrl') || import.meta.env.VITE_API_BASE_URL || 'https://28-markets-api.onrender.com/api/v1').replace(/\/$/, '')
   const credential = localStorage.getItem('marketsApiKey')?.trim() || ''
   const headers: Record<string, string> = credential
-    ? (credential.startsWith('ey') ? { Authorization: `Bearer ${credential}` } : { 'X-API-Key': credential })
+    ? (credential.startsWith('ey') || credential.split('.').length === 3
+      ? { Authorization: `Bearer ${credential}` }
+      : { 'X-API-Key': credential })
     : {}
   return { baseUrl, credential, headers }
 }
@@ -2860,6 +2926,7 @@ export default function App() {
   const path = useHashPath()
   const parts = path.split('/').filter(Boolean)
   useTheme()
+  useFormDraftPersistence(path)
 
   if (parts[0] === 'category' && parts[1] === 'events') {
     return <EventsRouteRedirect />
