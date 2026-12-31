@@ -2239,7 +2239,18 @@ const stockCountries: Record<string, { title: string; code: string }> = {
 
 function StockCountryList({ countrySlug }: { countrySlug: string }) {
   const country = stockCountries[countrySlug] || { title: 'Stocks', code: 'GH' }
-  const [records, setRecords] = useState<StockRecord[]>([])
+  const fakeGhanaStock: StockRecord = {
+    company_id: 'mtngh',
+    about: {
+      company_name: 'MTN Ghana',
+      ticker_symbol: 'MTNGH',
+      industry: 'Telecommunications',
+      exchange_symbol: 'GSE',
+    },
+  }
+  const [records, setRecords] = useState<StockRecord[]>(
+    countrySlug === 'ghana-stocks' ? [fakeGhanaStock] : []
+  )
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -2249,6 +2260,7 @@ function StockCountryList({ countrySlug }: { countrySlug: string }) {
     async function load() {
       const { baseUrl, credential, headers } = getApiConfig()
       if (!credential) {
+        if (active && countrySlug === 'ghana-stocks') setRecords([fakeGhanaStock])
         setLoading(false)
         setSettingsOpen(true)
         return
@@ -2259,18 +2271,7 @@ function StockCountryList({ countrySlug }: { countrySlug: string }) {
         if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
         let data = Array.isArray(result?.data) ? result.data : []
         if (countrySlug === 'ghana-stocks') {
-          data = [
-            {
-              company_id: 'mtngh',
-              about: {
-                company_name: 'MTN Ghana',
-                ticker_symbol: 'MTNGH',
-                industry: 'Telecommunications',
-                exchange_symbol: 'GSE',
-              },
-            },
-            ...data,
-          ]
+          data = [fakeGhanaStock, ...data]
         }
         if (active) setRecords(data)
       } catch (loadError) {
