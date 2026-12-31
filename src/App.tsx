@@ -2928,6 +2928,10 @@ export default function App() {
   useTheme()
   useFormDraftPersistence(path)
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }, [path])
+
   if (parts[0] === 'category' && parts[1] === 'events') {
     return <EventsRouteRedirect />
   }
