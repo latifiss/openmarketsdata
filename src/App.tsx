@@ -522,7 +522,7 @@ function ForexListPage({ itemSlug }: { itemSlug: string }) {
           const flagCode = interbank
             ? record.to_code || record.from_code
             : itemSlug === 'ghana-cedi-pairs'
-              ? 'GHS'
+              ? record.from_code
               : record.from_code
           const description = interbank
             ? `Buying ${record.buying_price ?? '—'} · Selling ${record.selling_price ?? '—'} · Midrate ${record.midrate_price ?? '—'}`
