@@ -2929,6 +2929,12 @@ export default function App() {
   useFormDraftPersistence(path)
 
   useEffect(() => {
+    document.body.classList.add('app-ready')
+    const shell = document.getElementById('initial-shell')
+    if (shell) shell.remove()
+  }, [])
+
+  useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
   }, [path])
 
