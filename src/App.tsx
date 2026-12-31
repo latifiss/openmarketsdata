@@ -591,7 +591,9 @@ function ContributeForm({ categorySlug, itemSlug }: { categorySlug: string; item
           <h2>Market data</h2>
           <div className="section-fields">
             <Field label="Value" name="value" placeholder="e.g. 2,450.35" />
-            <Field label="Change" name="change" placeholder="e.g. 12.40" />
+            {categorySlug !== 'indices' && (
+              <Field label="Change" name="change" placeholder="e.g. 12.40" />
+            )}
             {categorySlug !== 'indices' && (
               <Field label="Change (%)" name="change_percent" placeholder="e.g. 1.25" />
             )}
