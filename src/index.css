@@ -472,6 +472,27 @@ button {
   border: 1px solid #ecc0c0;
 }
 
+.market-status {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0 auto 24px;
+  padding: 22px;
+  border: 1px solid #ece9e1;
+  border-radius: 14px;
+  color: #626976;
+  text-align: center;
+}
+
+.market-status--error {
+  color: #b93232;
+  background: #fff1f1;
+  border-color: #ecc0c0;
+}
+
+.market-card .category-art--flag {
+  object-fit: cover;
+}
+
 .settings-backdrop {
   position: fixed;
   inset: 0;

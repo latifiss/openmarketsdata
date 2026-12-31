@@ -169,7 +169,11 @@ function CategoryPage({ slug }: { slug: string }) {
             className="category-card"
             type="button"
             key={item.slug}
-            onClick={() => navigate(`/contribute/${slug}/${item.slug}`)}
+            onClick={() => navigate(
+              slug === 'forex'
+                ? `/list/forex/${item.slug}`
+                : `/contribute/${slug}/${item.slug}`
+            )}
           >
             <span className="card-copy">
               <strong>{item.title}</strong>
@@ -193,6 +197,7 @@ function Field({
   type = 'text',
   required = false,
   options,
+  defaultValue,
 }: {
   label: string
   name: string
@@ -200,6 +205,7 @@ function Field({
   type?: string
   required?: boolean
   options?: string[]
+  defaultValue?: string | number
 }) {
   if (options) {
     return (
@@ -215,7 +221,13 @@ function Field({
   return (
     <label className="form-field">
       <span>{label}</span>
-      <input name={name} type={type} placeholder={placeholder} required={required} />
+      <input
+        name={name}
+        type={type}
+        placeholder={placeholder}
+        required={required}
+        defaultValue={defaultValue}
+      />
     </label>
   )
 }
@@ -247,6 +259,301 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
         <button className="primary-button" type="submit">Save connection</button>
       </form>
     </div>
+  )
+}
+
+type ForexRecord = {
+  _id?: string
+  code?: string
+  name?: string
+  from_currency?: string
+  from_code?: string
+  to_currency?: string
+  to_code?: string
+  currentPrice?: number
+  percentage_change?: number
+  monthly_change?: number
+  yearly_change?: number
+  bankName?: string
+  bankCode?: string
+  buying_price?: number
+  selling_price?: number
+  midrate_price?: number
+  buying_percentage_change?: number
+  selling_percentage_change?: number
+  midrate_percentage_change?: number
+}
+
+function getApiConfig() {
+  const baseUrl = (localStorage.getItem('marketsApiUrl') || import.meta.env.VITE_API_BASE_URL || 'https://28-markets-api.onrender.com/api/v1').replace(/\/$/, '')
+  const credential = localStorage.getItem('marketsApiKey')?.trim() || ''
+  const headers: Record<string, string> = credential
+    ? (credential.startsWith('ey') ? { Authorization: `Bearer ${credential}` } : { 'X-API-Key': credential })
+    : {}
+  return { baseUrl, credential, headers }
+}
+
+function forexFlag(code?: string) {
+  const map: Record<string, string> = {
+    USD: 'United States',
+    GBP: 'United Kingdom',
+    EUR: 'Europe',
+    NGN: 'Nigeria',
+    ZAR: 'South Africa',
+    CAD: 'Canada',
+    AUD: 'Australia',
+    KES: 'Kenya',
+    CNY: 'China',
+    JPY: 'Japan',
+    GHS: 'Ghana',
+  }
+  const country = map[(code || '').toUpperCase()]
+  return country ? `/assets/flags/Name=${country}.svg` : '/assets/forex/world.svg'
+}
+
+function ForexListPage({ itemSlug }: { itemSlug: string }) {
+  const [records, setRecords] = useState<ForexRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      const path = itemSlug === 'bog-interbank-rates'
+        ? '/forex/interbank-pairs'
+        : '/forex/pairs'
+      try {
+        const response = await fetch(`${baseUrl}${path}`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || `Request failed (${response.status})`)
+        let data = Array.isArray(result?.data) ? result.data : []
+        if (itemSlug === 'ghana-cedi-pairs') {
+          data = data.filter((record: ForexRecord) =>
+            record.from_code?.toUpperCase() === 'GHS' ||
+            record.to_code?.toUpperCase() === 'GHS'
+          )
+        } else if (itemSlug === 'international-pairs') {
+          data = data.filter((record: ForexRecord) =>
+            record.from_code?.toUpperCase() !== 'GHS' &&
+            record.to_code?.toUpperCase() !== 'GHS'
+          )
+        }
+        if (active) setRecords(data)
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load forex pairs.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [itemSlug])
+
+  const title = itemSlug === 'international-pairs'
+    ? 'International Forex Pairs'
+    : itemSlug === 'ghana-cedi-pairs'
+      ? 'Ghana Cedi Market Pairs'
+      : 'BoG Interbank Forex'
+
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+      <h1 className="page-title category-title">Contribute to {title}</h1>
+      <div className="category-grid">
+        {loading && <p className="market-status">Loading market pairs…</p>}
+        {!loading && error && <p className="market-status market-status--error">{error}</p>}
+        {!loading && !error && records.length === 0 && (
+          <p className="market-status">No pairs found for this market.</p>
+        )}
+        {records.map((record) => {
+          const interbank = itemSlug === 'bog-interbank-rates'
+          const pairCode = interbank ? record.code : record.code
+          const pairName = interbank ? record.name || record.bankName : record.name
+          const flagCode = interbank ? record.to_code || record.from_code : record.to_code || record.from_code
+          const description = interbank
+            ? `Buying ${record.buying_price ?? '—'} · Selling ${record.selling_price ?? '—'} · Midrate ${record.midrate_price ?? '—'}`
+            : `Latest ${record.currentPrice ?? '—'} · ${record.percentage_change ?? 0}%`
+          const id = interbank
+            ? (record.code || record.bankCode || record._id)
+            : record.code
+          return (
+            <button
+              className="category-card market-card"
+              type="button"
+              key={record._id || record.code || record.bankCode}
+              onClick={() => navigate(`/update/forex/${itemSlug}/${encodeURIComponent(id || '')}`)}
+            >
+              <span className="card-copy">
+                <strong>{pairName || pairCode || 'Forex pair'}</strong>
+                <span>{description}</span>
+                <small>Last Edited: 28th July</small>
+              </span>
+              {flagCode && <img className="category-art category-art--flag" src={forexFlag(flagCode)} alt="" />}
+            </button>
+          )
+        })}
+      </div>
+      <SiteFooter />
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
+function ForexUpdateForm({ itemSlug, identifier }: { itemSlug: string; identifier: string }) {
+  const interbank = itemSlug === 'bog-interbank-rates'
+  const [record, setRecord] = useState<ForexRecord | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      try {
+        if (interbank) {
+          const paths = [
+            `/forex/interbank-pairs/code/${encodeURIComponent(identifier)}`,
+            `/forex/interbank-pairs/banks/${encodeURIComponent(identifier)}`,
+            `/forex/interbank-pairs/${encodeURIComponent(identifier)}`,
+          ]
+          let loaded: ForexRecord | null = null
+          let lastMessage = 'Unable to load record.'
+          for (const path of paths) {
+            const response = await fetch(`${baseUrl}${path}`, { headers })
+            const result = await response.json().catch(() => null)
+            if (response.ok) {
+              loaded = result?.data || null
+              break
+            }
+            lastMessage = result?.message || `Request failed (${response.status})`
+          }
+          if (!loaded) throw new Error(lastMessage)
+          if (active) setRecord(loaded)
+        } else {
+          const path = `/forex/pairs/${encodeURIComponent(identifier)}`
+          const response = await fetch(`${baseUrl}${path}`, { headers })
+          const result = await response.json().catch(() => null)
+          if (!response.ok) throw new Error(result?.message || `Request failed (${response.status})`)
+          if (active) setRecord(result?.data || null)
+        }
+      } catch (loadError) {
+        if (active) setStatus({ type: 'error', text: loadError instanceof Error ? loadError.message : 'Unable to load record.' })
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [identifier, interbank])
+
+  async function update(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setStatus(null)
+    const { baseUrl, credential, headers } = getApiConfig()
+    if (!credential) {
+      setSettingsOpen(true)
+      return
+    }
+    const formData = Object.fromEntries(new FormData(event.currentTarget).entries())
+    const payload: Record<string, string | number> = {}
+    for (const [key, value] of Object.entries(formData)) {
+      if (value !== '') payload[key] = ['buying_price', 'selling_price', 'midrate_price', 'currentPrice', 'percentage_change', 'monthly_change', 'yearly_change'].includes(key)
+        ? Number(value)
+        : String(value)
+    }
+    try {
+      const path = interbank
+        ? `/forex/interbank-pairs/${encodeURIComponent(record?._id || identifier)}`
+        : `/forex/pairs/${encodeURIComponent(record?.code || identifier)}`
+      const response = await fetch(`${baseUrl}${path}`, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.message || `Update failed (${response.status})`)
+      setStatus({ type: 'success', text: 'Forex data updated successfully.' })
+    } catch (updateError) {
+      setStatus({ type: 'error', text: updateError instanceof Error ? updateError.message : 'Unable to update data.' })
+    }
+  }
+
+  const title = interbank ? 'BoG Interbank Forex' : record?.name || 'Forex Pair'
+
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+      <h1 className="page-title form-title">{title}</h1>
+      {loading ? <p className="market-status">Loading record…</p> : (
+        <form className="admin-form" onSubmit={update}>
+          {interbank ? (
+            <>
+              <section className="form-section">
+                <h2>Details</h2>
+                <div className="section-fields">
+                  <Field label="Bank name" name="bankName" placeholder="Bank name" required defaultValue={record?.bankName} />
+                  <Field label="From currency" name="from_currency" placeholder="Ghana Cedi" defaultValue={record?.from_currency} />
+                  <Field label="From code" name="from_code" placeholder="GHS" defaultValue={record?.from_code} />
+                  <Field label="To currency" name="to_currency" placeholder="US Dollar" defaultValue={record?.to_currency} />
+                  <Field label="To code" name="to_code" placeholder="USD" defaultValue={record?.to_code} />
+                </div>
+              </section>
+              <section className="form-section">
+                <h2>Rates</h2>
+                <div className="section-fields">
+                  <Field label="Buying price" name="buying_price" type="number" required defaultValue={record?.buying_price} />
+                  <Field label="Selling price" name="selling_price" type="number" required defaultValue={record?.selling_price} />
+                  <Field label="Midrate price" name="midrate_price" type="number" required defaultValue={record?.midrate_price} />
+                </div>
+              </section>
+            </>
+          ) : (
+            <>
+              <section className="form-section">
+                <h2>Details</h2>
+                <div className="section-fields">
+                  <Field label="Pair name" name="name" placeholder="US Dollar to Ghana Cedi" required defaultValue={record?.name} />
+                  <Field label="From currency" name="from_currency" placeholder="US Dollar" defaultValue={record?.from_currency} />
+                  <Field label="From code" name="from_code" placeholder="USD" defaultValue={record?.from_code} />
+                  <Field label="To currency" name="to_currency" placeholder="Ghana Cedi" defaultValue={record?.to_currency} />
+                  <Field label="To code" name="to_code" placeholder="GHS" defaultValue={record?.to_code} />
+                </div>
+              </section>
+              <section className="form-section">
+                <h2>Market data</h2>
+                <div className="section-fields">
+                  <Field label="Current price" name="currentPrice" type="number" required defaultValue={record?.currentPrice} />
+                  <Field label="Percentage change" name="percentage_change" type="number" defaultValue={record?.percentage_change} />
+                  <Field label="Monthly change" name="monthly_change" type="number" defaultValue={record?.monthly_change} />
+                  <Field label="Yearly change" name="yearly_change" type="number" defaultValue={record?.yearly_change} />
+                </div>
+              </section>
+            </>
+          )}
+          {status && <div className={`form-status form-status--${status.type}`} role="alert">{status.text}</div>}
+          <div className="form-actions">
+            <button className="secondary-button" type="button" onClick={() => navigate(`/list/forex/${itemSlug}`)}>Cancel</button>
+            <button className="primary-button" type="submit">Update data</button>
+          </div>
+        </form>
+      )}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
   )
 }
 
@@ -380,6 +687,12 @@ export default function App() {
   const parts = path.split('/').filter(Boolean)
 
   if (parts[0] === 'category' && parts[1]) return <CategoryPage slug={parts[1]} />
+  if (parts[0] === 'list' && parts[1] === 'forex' && parts[2]) {
+    return <ForexListPage itemSlug={parts[2]} />
+  }
+  if (parts[0] === 'update' && parts[1] === 'forex' && parts[2] && parts[3]) {
+    return <ForexUpdateForm itemSlug={parts[2]} identifier={decodeURIComponent(parts[3])} />
+  }
   if (parts[0] === 'contribute' && parts[1] && parts[2]) {
     return <ContributeForm categorySlug={parts[1]} itemSlug={parts[2]} />
   }
