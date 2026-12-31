@@ -98,10 +98,10 @@ function useHashPath() {
   return path
 }
 
-function EventsRouteRedirect() {
+function EventsRouteRedirect({ destination = '/list/events' }: { destination?: string }) {
   useEffect(() => {
-    navigate('/list/events')
-  }, [])
+    navigate(destination)
+  }, [destination])
   return null
 }
 
@@ -150,6 +150,12 @@ function HomePage() {
             onClick={() => navigate(
               category.slug === 'events'
                 ? '/list/events'
+                : category.slug === 'etf'
+                  ? '/list/etfs'
+                  : category.slug === 'mutual-funds'
+                    ? '/list/mutual-funds'
+                    : category.slug === 'pumps'
+                      ? '/list/pumps'
                 : `/category/${category.slug}`
             )}
           >
@@ -1116,6 +1122,318 @@ function EventEditPage({ code }: { code: string }) {
   )
 }
 
+function recordValue(record: Record<string, unknown>, key: string) {
+  const value = record[key]
+  return typeof value === 'string' || typeof value === 'number' ? value : ''
+}
+
+function ApiResourceList({
+  kind,
+}: {
+  kind: 'etfs' | 'mutual-funds' | 'pumps'
+}) {
+  const [records, setRecords] = useState<Record<string, unknown>[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      const path = kind === 'etfs'
+        ? '/etfs'
+        : kind === 'mutual-funds'
+          ? '/mutual-funds'
+          : '/pumps'
+      try {
+        const response = await fetch(`${baseUrl}${path}`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        const data = Array.isArray(result?.data)
+          ? result.data
+          : Array.isArray(result?.etfs)
+            ? result.etfs
+            : Array.isArray(result?.funds)
+              ? result.funds
+              : Array.isArray(result?.pumps)
+                ? result.pumps
+                : []
+        if (active) setRecords(data)
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load records.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [kind])
+
+  const title = kind === 'etfs' ? 'ETFs' : kind === 'mutual-funds' ? 'Mutual Funds' : 'Pumps'
+
+  return (
+    <main className="page">
+      <BrandHeader back />
+      <div className="list-toolbar">
+        <button className="settings-button list-settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+        <button className="primary-button create-event-button" type="button" onClick={() => navigate(`/create/${kind}`)}>Create {kind === 'pumps' ? 'pump brand' : kind === 'etfs' ? 'ETF' : 'mutual fund'}</button>
+      </div>
+      <h1 className="page-title category-title">{title}</h1>
+      <div className="category-grid">
+        {loading && <p className="market-status">Loading {title.toLowerCase()}…</p>}
+        {!loading && error && <p className="market-status market-status--error">{error}</p>}
+        {!loading && !error && records.length === 0 && <p className="market-status">No records found.</p>}
+        {records.map((record) => {
+          const name = kind === 'pumps'
+            ? String(recordValue(record, 'brand') || 'Pump brand')
+            : String(recordValue(record, 'name') || recordValue(record, 'code') || title)
+          const detail = kind === 'etfs'
+            ? `${recordValue(record, 'country') || 'Country'} · ${recordValue(record, 'category') || 'ETF'}`
+            : kind === 'mutual-funds'
+              ? `${recordValue(record, 'country') || 'Country'} · ${recordValue(record, 'category') || 'Fund'}`
+              : `${recordValue(record, 'petrol_price') || '—'} GHS petrol · ${recordValue(record, 'diesel_price') || '—'} GHS diesel`
+          const identifier = kind === 'pumps'
+            ? recordValue(record, 'brand_code')
+            : `${recordValue(record, 'country')}/${recordValue(record, 'code')}`
+          return (
+            <button
+              className="category-card market-card"
+              type="button"
+              key={String(record._id || identifier)}
+              onClick={() => navigate(`/edit/${kind}/${encodeURIComponent(String(identifier))}`)}
+            >
+              <span className="card-copy">
+                <strong>{name}</strong>
+                <span>{detail}</span>
+                <small>Last Edited: 28th July</small>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <SiteFooter />
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+function FundPumpForm({ kind, identifier }: { kind: 'etfs' | 'mutual-funds' | 'pumps'; identifier?: string }) {
+  const [record, setRecord] = useState<Record<string, unknown> | null>(null)
+  const [loading, setLoading] = useState(Boolean(identifier))
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      if (!identifier) {
+        setLoading(false)
+        return
+      }
+      const { baseUrl, credential, headers } = getApiConfig()
+      if (!credential) {
+        setLoading(false)
+        setSettingsOpen(true)
+        return
+      }
+      try {
+        let path = ''
+        if (kind === 'pumps') path = `/pumps/${encodeURIComponent(identifier)}`
+        else {
+          const [country, code] = identifier.split('/')
+          path = `/${kind}/${encodeURIComponent(country)}/${encodeURIComponent(code)}`
+        }
+        const response = await fetch(`${baseUrl}${path}`, { headers })
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+        if (active) setRecord(result?.data || result)
+      } catch (loadError) {
+        if (active) setStatus({ type: 'error', text: loadError instanceof Error ? loadError.message : 'Unable to load record.' })
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [identifier, kind])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setStatus(null)
+    const { baseUrl, credential, headers } = getApiConfig()
+    if (!credential) {
+      setSettingsOpen(true)
+      return
+    }
+    const formData = Object.fromEntries(new FormData(event.currentTarget).entries())
+    const payload: Record<string, unknown> = {}
+    const numericKeys = new Set([
+      'price', 'nav', 'expense_ratio', 'assets_under_management', 'average_daily_volume',
+      'shares_outstanding', 'bid_price', 'ask_price', 'distribution_yield',
+      'management_fee', 'minimum_investment',
+      'petrol_price', 'diesel_price',
+    ])
+    for (const [key, value] of Object.entries(formData)) {
+      if (value !== '') payload[key] = numericKeys.has(key) ? Number(value) : String(value)
+    }
+    if (kind !== 'pumps') {
+      if (kind === 'etfs') {
+        payload.price_date = new Date(String(payload.price_date)).toISOString()
+        if (payload.inception_date) payload.inception_date = new Date(String(payload.inception_date)).toISOString()
+      } else {
+        payload.nav_date = new Date(String(payload.nav_date)).toISOString()
+        if (payload.inception_date) payload.inception_date = new Date(String(payload.inception_date)).toISOString()
+      }
+      payload.status = payload.status || 'active'
+    } else {
+      payload.petrol_code = String(payload.petrol_code || 'PMS').toUpperCase()
+      payload.diesel_code = String(payload.diesel_code || 'AGO').toUpperCase()
+      payload.petrol_unit = String(payload.petrol_unit || 'litre').toLowerCase()
+      payload.diesel_unit = String(payload.diesel_unit || 'litre').toLowerCase()
+      payload.currency = String(payload.currency || 'GHS').toUpperCase()
+      payload.country = String(payload.country || 'Ghana')
+      payload.country_code = String(payload.country_code || 'GH').toUpperCase()
+    }
+
+    try {
+      let path = ''
+      let method = 'POST'
+      if (kind === 'pumps') {
+        path = identifier ? `/pumps/${encodeURIComponent(identifier)}` : '/pumps'
+        method = identifier ? 'PUT' : 'POST'
+      } else {
+        path = identifier
+          ? `/${kind}/${encodeURIComponent(String(payload.country))}/${encodeURIComponent(String(payload.code))}`
+          : `/${kind}`
+        method = identifier ? 'PUT' : 'POST'
+      }
+      const response = await fetch(`${baseUrl}${path}`, {
+        method,
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.message || result?.error || `Request failed (${response.status})`)
+      setStatus({ type: 'success', text: 'Record saved successfully.' })
+    } catch (submitError) {
+      setStatus({ type: 'error', text: submitError instanceof Error ? submitError.message : 'Unable to save record.' })
+    }
+  }
+
+  const title = kind === 'etfs' ? 'ETF' : kind === 'mutual-funds' ? 'Mutual Fund' : 'Pump Brand'
+  const dateValue = (value: unknown) => datetimeLocalValue(typeof value === 'string' ? value : undefined)
+
+  return (
+    <main className="page form-page">
+      <BrandHeader back />
+      <button className="settings-button" type="button" onClick={() => setSettingsOpen(true)}>API settings</button>
+      <h1 className="page-title form-title">{identifier ? `Edit ${title}` : `Create ${title}`}</h1>
+      {loading ? <p className="market-status">Loading record…</p> : (
+        <form className="admin-form" onSubmit={submit}>
+          {kind === 'etfs' && (
+            <>
+              <section className="form-section">
+                <h2>ETF details</h2>
+                <div className="section-fields">
+                  <Field label="Code" name="code" required defaultValue={recordValue(record || {}, 'code')} />
+                  <Field label="Name" name="name" required defaultValue={recordValue(record || {}, 'name')} />
+                  <Field label="Country" name="country" required defaultValue={recordValue(record || {}, 'country')} />
+                  <Field label="Country code" name="country_code" defaultValue={recordValue(record || {}, 'country_code')} />
+                  <Field label="Issuer" name="issuer" required defaultValue={recordValue(record || {}, 'issuer')} />
+                  <Field label="Category" name="category" required defaultValue={recordValue(record || {}, 'category')} />
+                  <Field label="Currency" name="currency" required defaultValue={recordValue(record || {}, 'currency')} />
+                  <Field label="Exchange" name="exchange" defaultValue={recordValue(record || {}, 'exchange')} />
+                  <Field label="Tracking index" name="tracking_index" defaultValue={recordValue(record || {}, 'tracking_index')} />
+                  <label className="form-field"><span>Status</span><select name="status" defaultValue={String(recordValue(record || {}, 'status') || 'active')}><option value="active">Active</option><option value="closed">Closed</option><option value="suspended">Suspended</option></select></label>
+                </div>
+              </section>
+              <section className="form-section">
+                <h2>Market data</h2>
+                <div className="section-fields">
+                  <Field label="Price" name="price" type="number" required defaultValue={recordValue(record || {}, 'price')} />
+                  <Field label="NAV" name="nav" type="number" defaultValue={recordValue(record || {}, 'nav')} />
+                  <Field label="Price date" name="price_date" type="datetime-local" required defaultValue={dateValue(record?.price_date)} />
+                  <Field label="Expense ratio" name="expense_ratio" type="number" defaultValue={recordValue(record || {}, 'expense_ratio')} />
+                  <Field label="Assets under management" name="assets_under_management" type="number" defaultValue={recordValue(record || {}, 'assets_under_management')} />
+                  <Field label="Average daily volume" name="average_daily_volume" type="number" defaultValue={recordValue(record || {}, 'average_daily_volume')} />
+                  <Field label="Shares outstanding" name="shares_outstanding" type="number" defaultValue={recordValue(record || {}, 'shares_outstanding')} />
+                </div>
+              </section>
+            </>
+          )}
+          {kind === 'mutual-funds' && (
+            <>
+              <section className="form-section">
+                <h2>Fund details</h2>
+                <div className="section-fields">
+                  <Field label="Code" name="code" required defaultValue={recordValue(record || {}, 'code')} />
+                  <Field label="Name" name="name" required defaultValue={recordValue(record || {}, 'name')} />
+                  <Field label="Country" name="country" required defaultValue={recordValue(record || {}, 'country')} />
+                  <Field label="Country code" name="country_code" defaultValue={recordValue(record || {}, 'country_code')} />
+                  <Field label="Provider" name="provider" required defaultValue={recordValue(record || {}, 'provider')} />
+                  <Field label="Category" name="category" required defaultValue={recordValue(record || {}, 'category')} />
+                  <Field label="Fund type" name="fund_type" defaultValue={recordValue(record || {}, 'fund_type')} />
+                  <Field label="Currency" name="currency" required defaultValue={recordValue(record || {}, 'currency')} />
+                  <label className="form-field"><span>Status</span><select name="status" defaultValue={String(recordValue(record || {}, 'status') || 'active')}><option value="active">Active</option><option value="closed">Closed</option><option value="suspended">Suspended</option></select></label>
+                </div>
+              </section>
+              <section className="form-section">
+                <h2>Fund data</h2>
+                <div className="section-fields">
+                  <Field label="NAV" name="nav" type="number" required defaultValue={recordValue(record || {}, 'nav')} />
+                  <Field label="NAV date" name="nav_date" type="datetime-local" required defaultValue={dateValue(record?.nav_date)} />
+                  <Field label="Expense ratio" name="expense_ratio" type="number" defaultValue={recordValue(record || {}, 'expense_ratio')} />
+                  <Field label="Management fee" name="management_fee" type="number" defaultValue={recordValue(record || {}, 'management_fee')} />
+                  <Field label="Assets under management" name="assets_under_management" type="number" defaultValue={recordValue(record || {}, 'assets_under_management')} />
+                  <Field label="Minimum investment" name="minimum_investment" type="number" defaultValue={recordValue(record || {}, 'minimum_investment')} />
+                </div>
+              </section>
+            </>
+          )}
+          {kind === 'pumps' && (
+            <>
+              <section className="form-section">
+                <h2>Pump details</h2>
+                <div className="section-fields">
+                  <Field label="Code" name="code" required defaultValue={recordValue(record || {}, 'code')} />
+                  <Field label="Brand code" name="brand_code" required defaultValue={recordValue(record || {}, 'brand_code')} />
+                  <Field label="Brand" name="brand" required defaultValue={recordValue(record || {}, 'brand')} />
+                  <Field label="Country" name="country" defaultValue={recordValue(record || {}, 'country') || 'Ghana'} />
+                  <Field label="Country code" name="country_code" defaultValue={recordValue(record || {}, 'country_code') || 'GH'} />
+                  <Field label="Region" name="region" defaultValue={recordValue(record || {}, 'region')} />
+                  <Field label="Currency" name="currency" required defaultValue={recordValue(record || {}, 'currency') || 'GHS'} />
+                </div>
+              </section>
+              <section className="form-section">
+                <h2>Fuel prices</h2>
+                <div className="section-fields">
+                  <Field label="Petrol code" name="petrol_code" required defaultValue={recordValue(record || {}, 'petrol_code') || 'PMS'} />
+                  <Field label="Petrol price" name="petrol_price" type="number" required defaultValue={recordValue(record || {}, 'petrol_price')} />
+                  <Field label="Petrol unit" name="petrol_unit" required defaultValue={recordValue(record || {}, 'petrol_unit') || 'litre'} />
+                  <Field label="Diesel code" name="diesel_code" required defaultValue={recordValue(record || {}, 'diesel_code') || 'AGO'} />
+                  <Field label="Diesel price" name="diesel_price" type="number" required defaultValue={recordValue(record || {}, 'diesel_price')} />
+                  <Field label="Diesel unit" name="diesel_unit" required defaultValue={recordValue(record || {}, 'diesel_unit') || 'litre'} />
+                </div>
+              </section>
+            </>
+          )}
+          {status && <div className={`form-status form-status--${status.type}`} role="alert">{status.text}</div>}
+          <div className="form-actions">
+            <button className="secondary-button" type="button" onClick={() => navigate(`/list/${kind}`)}>Cancel</button>
+            <button className="primary-button" type="submit">{identifier ? 'Update' : 'Create'} {title}</button>
+          </div>
+        </form>
+      )}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+    </main>
+  )
+}
+
 function ContributeForm({ categorySlug, itemSlug }: { categorySlug: string; itemSlug: string }) {
   const category = categories.find((item) => item.slug === categorySlug)
   const item = categoryItems[categorySlug]?.find((entry) => entry.slug === itemSlug)
@@ -1252,6 +1570,10 @@ export default function App() {
   if (parts[0] === 'category' && parts[1] === 'events') {
     return <EventsRouteRedirect />
   }
+  if (parts[0] === 'category' && ['etf', 'mutual-funds', 'pumps'].includes(parts[1])) {
+    const kind = parts[1] === 'etf' ? 'etfs' : parts[1]
+    return <EventsRouteRedirect destination={`/list/${kind}`} />
+  }
   if (parts[0] === 'category' && parts[1]) return <CategoryPage slug={parts[1]} />
   if (parts[0] === 'list' && parts[1] === 'forex' && parts[2]) {
     return <ForexListPage itemSlug={parts[2]} />
@@ -1279,6 +1601,15 @@ export default function App() {
   }
   if (parts[0] === 'event' && parts[1] === 'edit' && parts[2]) {
     return <EventEditPage code={decodeURIComponent(parts[2])} />
+  }
+  if (parts[0] === 'list' && ['etfs', 'mutual-funds', 'pumps'].includes(parts[1])) {
+    return <ApiResourceList kind={parts[1] as 'etfs' | 'mutual-funds' | 'pumps'} />
+  }
+  if (parts[0] === 'create' && ['etfs', 'mutual-funds', 'pumps'].includes(parts[1])) {
+    return <FundPumpForm kind={parts[1] as 'etfs' | 'mutual-funds' | 'pumps'} />
+  }
+  if (parts[0] === 'edit' && ['etfs', 'mutual-funds', 'pumps'].includes(parts[1]) && parts[2]) {
+    return <FundPumpForm kind={parts[1] as 'etfs' | 'mutual-funds' | 'pumps'} identifier={decodeURIComponent(parts[2])} />
   }
   if (parts[0] === 'contribute' && parts[1] && parts[2]) {
     return <ContributeForm categorySlug={parts[1]} itemSlug={parts[2]} />
