@@ -98,6 +98,13 @@ function useHashPath() {
   return path
 }
 
+function EventsRouteRedirect() {
+  useEffect(() => {
+    navigate('/list/events')
+  }, [])
+  return null
+}
+
 function SiteFooter() {
   return (
     <footer className="site-footer">
@@ -136,7 +143,16 @@ function HomePage() {
       <h1 className="page-title home-title">Contribute</h1>
       <div className="contribution-grid">
         {categories.map((category) => (
-          <button className="contribution-card" type="button" key={category.slug} onClick={() => navigate(`/category/${category.slug}`)}>
+          <button
+            className="contribution-card"
+            type="button"
+            key={category.slug}
+            onClick={() => navigate(
+              category.slug === 'events'
+                ? '/list/events'
+                : `/category/${category.slug}`
+            )}
+          >
             <span className="card-copy">
               <strong>{category.title}</strong>
               <span>{category.description}</span>
@@ -1233,6 +1249,9 @@ export default function App() {
   const path = useHashPath()
   const parts = path.split('/').filter(Boolean)
 
+  if (parts[0] === 'category' && parts[1] === 'events') {
+    return <EventsRouteRedirect />
+  }
   if (parts[0] === 'category' && parts[1]) return <CategoryPage slug={parts[1]} />
   if (parts[0] === 'list' && parts[1] === 'forex' && parts[2]) {
     return <ForexListPage itemSlug={parts[2]} />
